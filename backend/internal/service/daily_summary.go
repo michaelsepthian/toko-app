@@ -15,6 +15,12 @@ import (
 	"toko/backend/internal/repository"
 )
 
+type DailySummaryService struct{ store *repository.Store }
+
+func NewDailySummaryService(store *repository.Store) *DailySummaryService {
+	return &DailySummaryService{store: store}
+}
+
 var dailyLocation = time.FixedZone("WIB", 7*60*60)
 var summaryUUID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
@@ -45,7 +51,7 @@ func SummaryDay(value string, now time.Time) (time.Time, time.Time, error) {
 
 // Satu statement membuat penjualan dan pembelian memakai snapshot database yang sama.
 func dailySnapshot(store *repository.Store, start, end time.Time) (DailySnapshot, error) {
-	rows, err := store.DailyRows(start, end)
+	rows, err := store.DailySummaries().DailyRows(start, end)
 	result := DailySnapshot{Versi: 2, Tanggal: start.Format("2006-01-02"), Metode: []DailyPayment{}, Pembelian: []DailyPurchase{}}
 	if err != nil {
 		return result, err
@@ -98,12 +104,12 @@ func dailySnapshot(store *repository.Store, start, end time.Time) (DailySnapshot
 	}{result.Tanggal, sources, result.AlokasiSebelumnyaID, result.AlokasiSebelumnya, result.Pembelian})
 	return result, nil
 }
-func (s *Service) PreviewDailySummary(ctx context.Context, date string) (DailySnapshot, error) {
+func (s *DailySummaryService) PreviewDailySummary(ctx context.Context, date string) (DailySnapshot, error) {
 	start, end, err := SummaryDay(date, time.Now())
 	if err != nil {
 		return DailySnapshot{}, err
 	}
-	return dailySnapshot(s.Store.WithContext(ctx), start, end)
+	return dailySnapshot(s.store.WithContext(ctx), start, end)
 }
 
 type DailySummaryInput struct {
@@ -139,7 +145,7 @@ func ReconcileCash(snapshot DailySnapshot, actual, budget decimal.Decimal) (expe
 	totalActual = actual
 	return expected, totalActual.Sub(totalExpected), actual.Sub(budget), totalExpected, totalActual
 }
-func (s *Service) SaveDailySummary(ctx context.Context, user model.Pengguna, in DailySummaryInput) (model.RingkasanHarian, error) {
+func (s *DailySummaryService) SaveDailySummary(ctx context.Context, user model.Pengguna, in DailySummaryInput) (model.RingkasanHarian, error) {
 	var record model.RingkasanHarian
 	if err := in.validate(); err != nil {
 		return record, err
@@ -149,12 +155,12 @@ func (s *Service) SaveDailySummary(ctx context.Context, user model.Pengguna, in 
 		return record, err
 	}
 	requestHash := digest(in)
-	err = s.Store.Transaction(ctx, func(tx *repository.Store) error {
+	err = s.store.Transaction(ctx, func(tx *repository.Store) error {
 		if err := tx.LockRequest("daily-summary:" + in.IdempotencyKey); err != nil {
 			return err
 		}
 		var found error
-		record, found = tx.DailySummaryByKey(in.IdempotencyKey)
+		record, found = tx.DailySummaries().DailySummaryByKey(in.IdempotencyKey)
 		if found == nil {
 			if record.PenggunaID != user.ID || record.RequestHash != requestHash {
 				return apperror.Conflict("Identitas penyimpanan laporan sudah dipakai untuk data berbeda")
@@ -184,7 +190,27 @@ func (s *Service) SaveDailySummary(ctx context.Context, user model.Pengguna, in 
 			email = &in.EmailTujuan
 		}
 		record = model.RingkasanHarian{IdempotencyKey: in.IdempotencyKey, RequestHash: requestHash, Tanggal: model.ReportDate(snapshot.Tanggal), PenggunaID: user.ID, NamaPencatat: user.Nama, NamaToko: strings.TrimSpace(in.NamaToko), EmailTujuan: email, KasAktual: *in.KasAktual, BelanjaBesok: in.BelanjaBesok, KasSeharusnya: expected, TotalDanaSeharusnya: totalExpected, TotalDanaAktual: totalActual, SelisihKas: difference, SisaKas: remaining, Catatan: strings.TrimSpace(in.Catatan), Snapshot: raw}
-		return tx.CreateDailySummary(&record)
+		return tx.DailySummaries().CreateDailySummary(&record)
 	})
 	return record, err
+}
+
+func summaryFilterDate(date string) (string, error) {
+	if date == "" {
+		return "", nil
+	}
+	start, _, err := SummaryDay(date, time.Now())
+	return start.Format("2006-01-02"), err
+}
+
+func (s *DailySummaryService) ListDailySummaries(ctx context.Context, date string, limit, offset int) ([]model.RingkasanHarian, error) {
+	date, err := summaryFilterDate(date)
+	if err != nil {
+		return nil, err
+	}
+	return s.store.WithContext(ctx).DailySummaries().ListDailySummaries(date, limit, offset)
+}
+
+func (s *DailySummaryService) DailySummary(ctx context.Context, id int64) (model.RingkasanHarian, error) {
+	return s.store.WithContext(ctx).DailySummaries().DailySummary(id)
 }

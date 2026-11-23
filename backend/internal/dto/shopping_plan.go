@@ -77,3 +77,15 @@ type ShoppingCalendarResponse struct {
 func ShoppingCalendar(row service.ShoppingCalendarDay) ShoppingCalendarResponse {
 	return ShoppingCalendarResponse{Tanggal: string(row.Tanggal), TotalItem: row.TotalItem, SudahDibeli: row.SudahDibeli}
 }
+
+type ShoppingChecklistRequest struct {
+	Dibeli *bool `json:"dibeli"`
+}
+
+type ShoppingMoveResponse struct {
+	Moved bool `json:"moved"`
+}
+
+type ShoppingDeleteResponse struct {
+	Deleted bool `json:"deleted"`
+}

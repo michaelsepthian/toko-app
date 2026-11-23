@@ -26,11 +26,11 @@ type LoginResult struct {
 	RefreshToken     string         `json:"-"`
 }
 
-func (s *Service) SetupInitialized(ctx context.Context) (bool, error) {
-	return s.Store.WithContext(ctx).UsersExist()
+func (s *SessionService) SetupInitialized(ctx context.Context) (bool, error) {
+	return s.store.WithContext(ctx).Users().UsersExist()
 }
 
-func (s *Service) RegisterInitialOwner(ctx context.Context, username, password string) (LoginResult, error) {
+func (s *SessionService) RegisterInitialOwner(ctx context.Context, username, password string) (LoginResult, error) {
 	var output LoginResult
 	username = strings.ToLower(strings.TrimSpace(username))
 	if !usernamePattern.MatchString(username) {
@@ -44,11 +44,11 @@ func (s *Service) RegisterInitialOwner(ctx context.Context, username, password s
 		return output, err
 	}
 	encoded := string(hash)
-	err = s.Store.Transaction(ctx, func(tx *repository.Store) error {
-		if err := tx.LockInitialRegistration(); err != nil {
+	err = s.store.Transaction(ctx, func(tx *repository.Store) error {
+		if err := tx.Users().LockInitialRegistration(); err != nil {
 			return err
 		}
-		exists, err := tx.UsersExist()
+		exists, err := tx.Users().UsersExist()
 		if err != nil {
 			return err
 		}
@@ -57,22 +57,22 @@ func (s *Service) RegisterInitialOwner(ctx context.Context, username, password s
 		}
 		// Nama untuk kompatibilitas tabel/struk diisi otomatis dari username.
 		user := model.Pengguna{Nama: username, Username: username, PasswordHash: &encoded, Peran: "PEMILIK", Aktif: true}
-		if err := tx.CreateUser(&user); err != nil {
+		if err := tx.Users().CreateUser(&user); err != nil {
 			return err
 		}
-		output, err = createSession(tx, user, s.JWTKey)
+		output, err = createSession(tx, user, s.key)
 		return err
 	})
 	return output, err
 }
 
-func (s *Service) Login(ctx context.Context, username, password string) (LoginResult, error) {
+func (s *SessionService) Login(ctx context.Context, username, password string) (LoginResult, error) {
 	var output LoginResult
 	username = strings.ToLower(strings.TrimSpace(username))
 	if !usernamePattern.MatchString(username) || len(password) == 0 || len(password) > 72 {
 		return output, invalidCredentials()
 	}
-	user, err := s.Store.WithContext(ctx).UserByUsername(username)
+	user, err := s.store.WithContext(ctx).Users().UserByUsername(username)
 	if repository.IsNotFound(err) {
 		_ = bcrypt.CompareHashAndPassword(dummyPasswordHash, []byte(password))
 		return output, invalidCredentials()
@@ -87,12 +87,23 @@ func (s *Service) Login(ctx context.Context, username, password string) (LoginRe
 		return output, invalidCredentials()
 	}
 
-	err = s.Store.Transaction(ctx, func(tx *repository.Store) error {
-		if err := tx.DeleteExpiredSessions(); err != nil {
+	err = s.store.Transaction(ctx, func(tx *repository.Store) error {
+		// Account edits lock the same row before changing credentials or revoking sessions.
+		current, err := tx.Users().UserForUpdate(user.ID)
+		if repository.IsNotFound(err) {
+			return invalidCredentials()
+		}
+		if err != nil {
 			return err
 		}
-		var err error
-		output, err = createSession(tx, user, s.JWTKey)
+		if !current.Aktif || !strings.EqualFold(current.Username, user.Username) ||
+			current.PasswordHash == nil || *current.PasswordHash != *user.PasswordHash {
+			return invalidCredentials()
+		}
+		if err := tx.Sessions().DeleteExpiredSessions(); err != nil {
+			return err
+		}
+		output, err = createSession(tx, current, s.key)
 		return err
 	})
 	return output, err
@@ -113,7 +124,7 @@ func createSession(tx *repository.Store, user model.Pengguna, key []byte) (Login
 	}
 	now := time.Now().UTC().Truncate(time.Second)
 	session := model.SesiPengguna{ID: id, PenggunaID: user.ID, ExpiresAt: now.Add(token.SessionTTL)}
-	if err := tx.CreateSession(&session); err != nil {
+	if err := tx.Sessions().CreateSession(&session); err != nil {
 		return LoginResult{}, err
 	}
 	return issueSessionTokens(tx, user, session, key, now)
@@ -128,7 +139,7 @@ func issueSessionTokens(tx *repository.Store, user model.Pengguna, session model
 		return LoginResult{}, err
 	}
 	refresh := "toko_refresh_" + raw
-	if err := tx.CreateRefreshToken(&model.RefreshToken{TokenHash: SessionHash(refresh), SesiID: session.ID}); err != nil {
+	if err := tx.Sessions().CreateRefreshToken(&model.RefreshToken{TokenHash: SessionHash(refresh), SesiID: session.ID}); err != nil {
 		return LoginResult{}, err
 	}
 	return LoginResult{User: user, AccessToken: access, ExpiresAt: expiry, SessionExpiresAt: session.ExpiresAt, RefreshToken: refresh}, nil

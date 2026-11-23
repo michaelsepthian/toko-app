@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"crypto/md5"
 	"fmt"
 
@@ -17,7 +18,7 @@ func createPurchase(tx *repository.Store, userID int64, header model.Header, in 
 		SumberPembelianID: in.SumberPembelianID,
 		NomorNota:         in.NomorNota,
 	}
-	if err := tx.CreatePurchase(&record); err != nil {
+	if err := tx.Purchases().CreatePurchase(&record); err != nil {
 		return record, err
 	}
 
@@ -35,7 +36,7 @@ func createPurchase(tx *repository.Store, userID int64, header model.Header, in 
 		})
 	}
 	// Satu INSERT untuk seluruh detail; GORM mengisi ID dari PostgreSQL RETURNING.
-	if err := tx.CreatePurchaseDetails(details); err != nil {
+	if err := tx.Purchases().CreatePurchaseDetails(details); err != nil {
 		return record, err
 	}
 
@@ -50,13 +51,13 @@ func createPurchase(tx *repository.Store, userID int64, header model.Header, in 
 			Perubahan:         detail.Jumlah,
 		})
 	}
-	if err := tx.CreateMovements(movements); err != nil {
+	if err := tx.Stock().CreateMovements(movements); err != nil {
 		return record, err
 	}
-	if err := tx.CompleteTransaction(model.Purchase, record.ID); err != nil {
+	if err := tx.Transactions().CompleteTransaction(model.Purchase, record.ID); err != nil {
 		return record, err
 	}
-	if err := tx.ReloadPurchase(&record); err != nil {
+	if err := tx.Purchases().ReloadPurchase(&record); err != nil {
 		return record, err
 	}
 
@@ -68,7 +69,7 @@ func completePurchaseNote(tx *repository.Store, userID int64, record model.Pembe
 		if !record.TotalPembayaran.Equal(cashNote.Total) {
 			return apperror.Invalid("Total rincian pembelian harus sama dengan total catatan pengeluaran")
 		}
-		return tx.CompleteCashNote(cashNote.ID, record.ID, userID)
+		return tx.CashPurchaseNotes().CompleteCashNote(cashNote.ID, record.ID, userID)
 	}
 
 	// Catat otomatis dalam transaksi yang sama; satu pembelian hanya punya satu catatan.
@@ -84,5 +85,13 @@ func completePurchaseNote(tx *repository.Store, userID int64, record model.Pembe
 		Status:         "SELESAI",
 		PembelianID:    &record.ID,
 	}
-	return tx.CreateCashNote(&autoNote)
+	return tx.CashPurchaseNotes().CreateCashNote(&autoNote)
+}
+
+func (s *TransactionService) ListPurchases(ctx context.Context, filter HistoryFilter) ([]model.Pembelian, error) {
+	return s.store.WithContext(ctx).Purchases().ListPurchases(filter)
+}
+
+func (s *TransactionService) PurchaseDetail(ctx context.Context, id int64) (model.Pembelian, error) {
+	return s.store.WithContext(ctx).Purchases().Purchase(id)
 }

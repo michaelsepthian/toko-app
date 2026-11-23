@@ -2,16 +2,27 @@ package service_test
 
 import (
 	"context"
-	"toko/backend/test/testutil"
 
 	"toko/backend/internal/repository"
 	"toko/backend/internal/service"
 )
 
-type transactionService struct{ *service.Service }
+type transactionService struct {
+	*service.TransactionService
+	*service.StockService
+	*service.DailySummaryService
+	*service.CashPurchaseNoteService
+	Store *repository.Store
+}
 
 func newTransactionService(store *repository.Store) *transactionService {
-	return &transactionService{Service: &service.Service{JWTKey: testutil.JWTKey, Store: store}}
+	return &transactionService{
+		TransactionService:      service.NewTransactionService(store),
+		StockService:            service.NewStockService(store),
+		DailySummaryService:     service.NewDailySummaryService(store),
+		CashPurchaseNoteService: service.NewCashPurchaseNoteService(store),
+		Store:                   store,
+	}
 }
 
 // Adapter fixture lama saja. Kode produksi menggunakan hasil bertipe dari

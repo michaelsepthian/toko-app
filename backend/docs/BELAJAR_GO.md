@@ -77,8 +77,10 @@ sama. JSON nominal pada respons berupa string, misalnya `"15000"`.
 
 ## 5. Dari request HTTP ke data
 
-Lihat `internal/httpapi/router.go` dan `master.go`. Kita memakai `net/http` standar,
-termasuk routing method/path dari Go 1.22+. Contoh:
+Lihat `internal/httpapi/route/master.go` dan `internal/httpapi/handler/master.go`.
+Kita memakai `net/http` standar, termasuk routing method/path dari Go 1.22+.
+
+`HandleFunc` menerima pola method dan path seperti pada contoh berikut.
 
 ```go
 mux.HandleFunc("GET /api/v1/produk/{id}", handler)

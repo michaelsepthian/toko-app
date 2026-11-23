@@ -1,11 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Plus, RefreshCw, Users } from 'lucide-react'
+import { Pencil, Plus, RefreshCw, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
 import { ResponsivePanel } from '@/components/ui/responsive-panel'
-import { all, api, message } from '@/lib/api'
+import { all, api, logout, message } from '@/lib/api'
 import { useNotice } from '@/lib/use-notice'
 import type { User } from '@/lib/types'
 import { ErrorBox, Field, inputClass, Panel } from './common'
@@ -19,7 +19,13 @@ const empty = {
   peran: 'KASIR' as User['peran'],
 }
 
-export function UsersMaster() {
+export function UsersMaster({
+  currentUserId,
+  onProfileUpdated,
+}: {
+  currentUserId: number
+  onProfileUpdated: (profile: User) => void
+}) {
   const [rows, setRows] = useState<Account[]>([])
   const [form, setForm] = useState(empty)
   const [loading, setLoading] = useState(true)
@@ -29,6 +35,9 @@ export function UsersMaster() {
   const [notice, setNotice] = useNotice()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState<Account | null>(null)
+  const ownAccount = editing?.id === currentUserId
+  const passwordLabel = editing ? 'Password baru' : 'Password'
   async function load() {
     setLoading(true)
     setListError('')
@@ -43,8 +52,13 @@ export function UsersMaster() {
   useEffect(() => {
     void load()
   }, [])
-  function focusEditor() {
-    setForm(empty)
+  function focusEditor(account: Account | null) {
+    setEditing(account)
+    setForm(
+      account
+        ? { ...empty, nama: account.nama, username: account.username ?? '', peran: account.peran }
+        : empty,
+    )
     setError('')
     setOpen(true)
   }
@@ -64,12 +78,9 @@ export function UsersMaster() {
       <ResponsivePanel
         open={open}
         busy={busy}
-        title="Tambah Pengguna"
+        title={editing ? 'Edit Pengguna' : 'Tambah Pengguna'}
         onClose={() => setOpen(false)}
       >
-        <p className="mb-3 text-sm text-muted-foreground">
-          Buat akun untuk tim toko dan tentukan hak aksesnya.
-        </p>
         <ErrorBox>{error}</ErrorBox>
         <form
           onSubmit={async (event) => {
@@ -77,10 +88,17 @@ export function UsersMaster() {
             if (busy) return
             setError('')
             setNotice('')
-            const size = new TextEncoder().encode(form.password).length
-            if (size < 8 || size > 72) {
-              setError('Password harus 8–72 byte.')
+            const nama = form.nama.trim()
+            if (!nama || Array.from(nama).length > 100) {
+              setError('Nama wajib diisi, maksimal 100 karakter.')
               return
+            }
+            if (!editing || form.password) {
+              const size = new TextEncoder().encode(form.password).length
+              if (size < 8 || size > 72) {
+                setError('Password harus 8–72 byte.')
+                return
+              }
             }
             if (form.password !== form.confirmation) {
               setError('Konfirmasi password belum sesuai.')
@@ -88,19 +106,36 @@ export function UsersMaster() {
             }
             setBusy(true)
             try {
-              const created = await api<Account>('/pengguna', 'POST', {
-                nama: form.nama.trim(),
-                username: form.username.trim(),
-                password: form.password,
-                peran: form.peran,
-              })
-              setRows((previous) => [created, ...previous])
-              setQuery('')
-              setForm(empty)
-              setNotice(
-                `Pengguna ${created.nama} berhasil ditambahkan. Akun sudah bisa digunakan untuk masuk.`,
+              const saved = await api<Account>(
+                editing ? `/pengguna/${editing.id}` : '/pengguna',
+                editing ? 'PUT' : 'POST',
+                {
+                  nama,
+                  username: form.username.trim(),
+                  peran: form.peran,
+                  ...(!editing || form.password ? { password: form.password } : {}),
+                },
               )
+              if (editing) {
+                setRows((previous) => previous.map((row) => (row.id === saved.id ? saved : row)))
+                setNotice(`Pengguna ${saved.nama} berhasil diperbarui.`)
+              } else {
+                setRows((previous) => [saved, ...previous])
+                setQuery('')
+                setNotice(
+                  `Pengguna ${saved.nama} berhasil ditambahkan. Akun sudah bisa digunakan untuk masuk.`,
+                )
+              }
+              setForm(empty)
               setOpen(false)
+              if (ownAccount) {
+                if (form.password) {
+                  // The update already revoked the sessions. Logout also clears browser state.
+                  await logout().catch(() => {})
+                } else {
+                  onProfileUpdated(saved)
+                }
+              }
             } catch (err) {
               setError(message(err))
             } finally {
@@ -136,19 +171,20 @@ export function UsersMaster() {
               </span>
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
-              Password
+              {passwordLabel}
               <input
-                aria-label="Password"
+                aria-label={passwordLabel}
                 className={inputClass}
                 type="password"
                 value={form.password}
                 onChange={(event) => setForm({ ...form, password: event.target.value })}
-                required
-                minLength={8}
+                required={!editing}
                 autoComplete="new-password"
               />
               <span className="text-xs font-normal text-muted-foreground">
-                Minimal 8 karakter, maksimal 72 byte.
+                {editing
+                  ? 'Kosongkan untuk memakai password lama. Jika diganti, akun harus masuk ulang di semua perangkat.'
+                  : 'Password harus 8–72 byte.'}
               </span>
             </label>
             <label className="flex flex-col gap-1.5 text-sm font-semibold">
@@ -158,7 +194,7 @@ export function UsersMaster() {
                 type="password"
                 value={form.confirmation}
                 onChange={(event) => setForm({ ...form, confirmation: event.target.value })}
-                required
+                required={!editing || Boolean(form.password)}
                 autoComplete="new-password"
               />
             </label>
@@ -168,6 +204,7 @@ export function UsersMaster() {
                 aria-label="Role"
                 className={inputClass}
                 value={form.peran}
+                disabled={ownAccount}
                 onChange={(event) =>
                   setForm({ ...form, peran: event.target.value as User['peran'] })
                 }
@@ -181,20 +218,22 @@ export function UsersMaster() {
               id="user-role-description"
               className="rounded-xl bg-muted p-3 text-sm text-muted-foreground"
             >
-              {form.peran === 'PEMILIK'
-                ? 'Pemilik memiliki akses penuh, termasuk mengelola pengguna, data master, dan pembelian.'
-                : 'Kasir dapat melayani penjualan dan melihat riwayat, tanpa mengelola pengguna atau data master.'}
+              {ownAccount
+                ? 'Role akun sendiri terkunci.'
+                : form.peran === 'PEMILIK'
+                  ? 'Pemilik memiliki akses penuh, termasuk mengelola pengguna, data master, dan pembelian.'
+                  : 'Kasir dapat melayani penjualan dan melihat riwayat, tanpa mengelola pengguna atau data master.'}
             </p>
             <BusyButton type="submit" className="h-12 w-full" busy={busy}>
-              <Plus />
-              Simpan Pengguna
+              {editing ? <Pencil /> : <Plus />}
+              {editing ? 'Simpan Perubahan' : 'Simpan Pengguna'}
             </BusyButton>
           </fieldset>
         </form>
       </ResponsivePanel>
       <div className="master-list">
         <div className="master-list-toolbar">
-          <Button onClick={focusEditor}>
+          <Button onClick={() => focusEditor(null)}>
             <Plus aria-hidden="true" />
             Tambah Pengguna
           </Button>
@@ -235,6 +274,15 @@ export function UsersMaster() {
                   <span className="user-role" data-owner={row.peran === 'PEMILIK'}>
                     {row.peran === 'PEMILIK' ? 'Pemilik' : 'Kasir'}
                   </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-label={`Edit pengguna @${row.username}`}
+                    onClick={() => focusEditor(row)}
+                  >
+                    <Pencil aria-hidden="true" />
+                    Edit
+                  </Button>
                 </div>
               ))}
               {!filtered.length && !listError && (

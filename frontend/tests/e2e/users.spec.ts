@@ -8,7 +8,7 @@ async function setup(page: Page, role = 'PEMILIK') {
     'access-control-allow-origin': 'http://127.0.0.1:3007',
     'access-control-allow-credentials': 'true',
     'access-control-allow-headers': 'authorization,content-type',
-    'access-control-allow-methods': 'GET,POST,OPTIONS',
+    'access-control-allow-methods': 'GET,POST,PUT,OPTIONS',
   }
   await page.route('http://api.test/api/v1/**', async (route) => {
     const request = route.request(),
@@ -45,6 +45,30 @@ async function setup(page: Page, role = 'PEMILIK') {
       }
       users.push(created)
       await route.fulfill({ status: 201, headers: cors, json: { data: created } })
+      return
+    }
+    const targetId = /^\/pengguna\/(\d+)$/.exec(path)?.[1]
+    if (targetId && request.method() === 'PUT') {
+      const body = request.postDataJSON()
+      const username = body.username.toLowerCase()
+      calls.push({ id: Number(targetId), ...body })
+      const account = users.find((user) => user.id === Number(targetId))
+      if (!account) {
+        await route.fulfill({ status: 404, headers: cors, json: { error: {} } })
+        return
+      }
+      if (users.some((user) => user.id !== account.id && user.username === username)) {
+        await route.fulfill({
+          status: 409,
+          headers: cors,
+          json: { error: { message: 'Username sudah digunakan' } },
+        })
+        return
+      }
+      account.nama = body.nama
+      account.username = username
+      account.peran = body.peran
+      await route.fulfill({ headers: cors, json: { data: account } })
       return
     }
     const data =
@@ -127,6 +151,42 @@ for (const mobile of [false, true]) {
     await expect(page.getByText('@rina.kasir', { exact: true })).toBeVisible()
     await expect(page.getByText('@dewi.pemilik', { exact: true })).toHaveCount(0)
     await page.getByLabel('Cari pengguna', { exact: true }).fill('')
+    await page.getByRole('button', { name: 'Edit pengguna @rina.kasir', exact: true }).click()
+    const editor = page.getByRole('dialog', { name: 'Edit Pengguna' })
+    await expect(editor.getByLabel('Nama pengguna')).toHaveValue('Rina Kasir')
+    await expect(editor.getByLabel('Username', { exact: true })).toHaveValue('rina.kasir')
+    await expect(editor.getByLabel('Role', { exact: true })).toHaveValue('KASIR')
+    await expect(editor.getByLabel('Password baru', { exact: true })).toHaveValue('')
+    await editor.getByLabel('Nama pengguna').fill('Rina Pemilik')
+    await editor.getByLabel('Username', { exact: true }).fill('dewi.pemilik')
+    await editor.getByLabel('Role', { exact: true }).selectOption('PEMILIK')
+    await editor.getByRole('button', { name: 'Simpan Perubahan' }).click()
+    await expect(editor.getByRole('alert')).toContainText('Username sudah digunakan')
+    await expect(editor.getByLabel('Nama pengguna')).toHaveValue('Rina Pemilik')
+    await editor.getByLabel('Username', { exact: true }).fill('rina.pemilik')
+    await editor.getByRole('button', { name: 'Simpan Perubahan' }).click()
+    await expect(page.getByRole('status')).toContainText('Rina Pemilik berhasil diperbarui')
+    expect(calls.at(-1)).toEqual({
+      id: 2,
+      nama: 'Rina Pemilik',
+      username: 'rina.pemilik',
+      peran: 'PEMILIK',
+    })
+    await expect(page.getByText('@rina.pemilik', { exact: true })).toBeVisible()
+    await expect(editor).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Edit pengguna @rina.pemilik', exact: true }).click()
+    await editor.getByLabel('Password baru', { exact: true }).fill('changed-password')
+    await editor.getByLabel('Konfirmasi password').fill('wrong-password')
+    const savedCount = calls.length
+    await editor.getByRole('button', { name: 'Simpan Perubahan' }).click()
+    await expect(editor.getByRole('alert')).toContainText('Konfirmasi password')
+    expect(calls).toHaveLength(savedCount)
+    await editor.getByLabel('Konfirmasi password').fill('changed-password')
+    await editor.getByRole('button', { name: 'Simpan Perubahan' }).click()
+    await expect(page.getByRole('status')).toContainText('Rina Pemilik berhasil diperbarui')
+    expect(calls.at(-1)).toMatchObject({ id: 2, password: 'changed-password' })
+    await expect(editor).toHaveCount(0)
     for (const theme of ['light', 'dark']) {
       await page.evaluate((theme) => {
         document.documentElement.classList.toggle('dark', theme === 'dark')
@@ -145,6 +205,43 @@ for (const mobile of [false, true]) {
     }
   })
 }
+
+test('pemilik dapat memperbarui profil sendiri dan masuk ulang setelah mengganti password', async ({
+  page,
+}) => {
+  const calls = await setup(page)
+  await page.getByRole('button', { name: 'Data Master', exact: true }).click()
+  await page.getByRole('button', { name: 'Pengguna', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit pengguna @pemilik', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit Pengguna' })
+  await expect(editor.getByLabel('Role', { exact: true })).toBeDisabled()
+  await expect(editor.getByLabel('Role', { exact: true })).toHaveValue('PEMILIK')
+  await editor.getByLabel('Nama pengguna').fill('   ')
+  await editor.getByRole('button', { name: 'Simpan Perubahan' }).click()
+  await expect(editor.getByRole('alert')).toContainText('Nama wajib diisi')
+  expect(calls).toHaveLength(0)
+  await editor.getByLabel('Nama pengguna').fill('Pemilik Baru')
+  await editor.getByLabel('Username', { exact: true }).fill('Pemilik.Baru')
+  await editor.getByRole('button', { name: 'Simpan Perubahan' }).click()
+  await expect(page.getByText('@pemilik.baru', { exact: true })).toBeVisible()
+  expect(calls[0]).toEqual({
+    id: 1,
+    nama: 'Pemilik Baru',
+    username: 'Pemilik.Baru',
+    peran: 'PEMILIK',
+  })
+  const menu = page.getByLabel('Menu lainnya', { exact: true })
+  await menu.click()
+  await expect(page.getByText('pemilik.baru · Pemilik', { exact: true })).toBeVisible()
+  await menu.click()
+
+  await page.getByRole('button', { name: 'Edit pengguna @pemilik.baru', exact: true }).click()
+  await editor.getByLabel('Password baru', { exact: true }).fill('owner-new-password')
+  await editor.getByLabel('Konfirmasi password').fill('owner-new-password')
+  await editor.getByRole('button', { name: 'Simpan Perubahan' }).click()
+  await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
+  expect(calls.at(-1)).toMatchObject({ id: 1, peran: 'PEMILIK', password: 'owner-new-password' })
+})
 
 test('kasir tidak melihat menu data master', async ({ page }) => {
   await setup(page, 'KASIR')

@@ -20,6 +20,9 @@ func TestLayerDependencyDirection(t *testing.T) {
 		{"model", []string{"dto", "service", "httpapi", "repository", "database", "config"}},
 		{"repository", []string{"dto", "service", "httpapi"}},
 		{"service", []string{"dto", "httpapi"}},
+		{"httpapi/route", []string{"dto", "model", "service", "repository"}},
+		{"httpapi/handler", []string{"httpapi/route", "repository"}},
+		{"httpapi/middleware", []string{"httpapi/route", "httpapi/handler", "repository"}},
 	} {
 		t.Run(test.layer, func(t *testing.T) {
 			productionFiles(t, filepath.Join(testutil.BackendRoot(t), "internal", test.layer), func(path string, file *ast.File) {

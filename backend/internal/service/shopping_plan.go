@@ -11,6 +11,12 @@ import (
 	"toko/backend/internal/repository"
 )
 
+type ShoppingPlanService struct{ store *repository.Store }
+
+func NewShoppingPlanService(store *repository.Store) *ShoppingPlanService {
+	return &ShoppingPlanService{store: store}
+}
+
 type ShoppingItemInput struct {
 	ProdukID   *int64           `json:"produk_id"`
 	NamaBarang string           `json:"nama_barang"`
@@ -65,7 +71,7 @@ func shoppingSource(tx *repository.Store, id *int64) error {
 	if *id <= 0 {
 		return apperror.Invalid("Tempat beli tidak valid")
 	}
-	if _, err := tx.ActiveSource(*id); err != nil {
+	if _, err := tx.Sources().ActiveSource(*id); err != nil {
 		if repository.IsNotFound(err) {
 			return apperror.Invalid("Tempat beli tidak ditemukan atau sudah nonaktif")
 		}
@@ -80,14 +86,14 @@ func buildShoppingItem(tx *repository.Store, in ShoppingItemInput) (model.Rencan
 		return row, err
 	}
 	if in.ProdukID != nil {
-		product, err := tx.ActiveProduct(*in.ProdukID)
+		product, err := tx.Products().ActiveProduct(*in.ProdukID)
 		if err != nil {
 			if repository.IsNotFound(err) {
 				return row, apperror.Invalid("Produk tidak ditemukan atau sudah nonaktif")
 			}
 			return row, err
 		}
-		unit, err := tx.Unit(product.SatuanID)
+		unit, err := tx.Units().Unit(product.SatuanID)
 		if err != nil {
 			return row, err
 		}
@@ -96,7 +102,7 @@ func buildShoppingItem(tx *repository.Store, in ShoppingItemInput) (model.Rencan
 	return row, nil
 }
 
-func (s *Service) CreateShoppingItems(ctx context.Context, user model.Pengguna, in ShoppingBatchInput) ([]model.RencanaBelanjaItem, error) {
+func (s *ShoppingPlanService) CreateShoppingItems(ctx context.Context, user model.Pengguna, in ShoppingBatchInput) ([]model.RencanaBelanjaItem, error) {
 	rows := make([]model.RencanaBelanjaItem, 0)
 	if err := shoppingPermission(user, false); err != nil {
 		return rows, err
@@ -108,13 +114,13 @@ func (s *Service) CreateShoppingItems(ctx context.Context, user model.Pengguna, 
 		return rows, apperror.Invalid("Isi 1–100 barang dan identitas penyimpanan yang valid")
 	}
 	hash := digest(in)
-	err := s.Store.Transaction(ctx, func(tx *repository.Store) error {
+	err := s.store.Transaction(ctx, func(tx *repository.Store) error {
 		if err := tx.LockRequest("shopping-plan:" + in.IdempotencyKey); err != nil {
 			return err
 		}
 		// Termasuk item yang telah dihapus: retry tidak boleh menghidupkan/menggandakan item.
 		var err error
-		rows, err = tx.ShoppingItemsByKey(in.IdempotencyKey)
+		rows, err = tx.ShoppingPlans().ShoppingItemsByKey(in.IdempotencyKey)
 		if err != nil {
 			return err
 		}
@@ -137,19 +143,19 @@ func (s *Service) CreateShoppingItems(ctx context.Context, user model.Pengguna, 
 			row.IdempotencyKey, row.UrutanInput, row.RequestHash = in.IdempotencyKey, index, hash
 			rows = append(rows, row)
 		}
-		return tx.CreateShoppingItems(rows)
+		return tx.ShoppingPlans().CreateShoppingItems(rows)
 	})
 	return rows, err
 }
 
-func (s *Service) CheckShoppingItem(ctx context.Context, user model.Pengguna, id int64, checked bool) (model.RencanaBelanjaItem, error) {
+func (s *ShoppingPlanService) CheckShoppingItem(ctx context.Context, user model.Pengguna, id int64, checked bool) (model.RencanaBelanjaItem, error) {
 	var row model.RencanaBelanjaItem
 	if err := shoppingPermission(user, false); err != nil {
 		return row, err
 	}
-	err := s.Store.Transaction(ctx, func(tx *repository.Store) error {
+	err := s.store.Transaction(ctx, func(tx *repository.Store) error {
 		var err error
-		row, err = tx.LockShoppingItem(id)
+		row, err = tx.ShoppingPlans().LockShoppingItem(id)
 		if err != nil {
 			return err
 		}
@@ -162,17 +168,17 @@ func (s *Service) CheckShoppingItem(ctx context.Context, user model.Pengguna, id
 			now := time.Now()
 			at, by = &now, &user.ID
 		}
-		if err := tx.SetShoppingChecklist(id, user.ID, at, by); err != nil {
+		if err := tx.ShoppingPlans().SetShoppingChecklist(id, user.ID, at, by); err != nil {
 			return err
 		}
 		// Scan NULL ke pointer pada objek lama bisa mempertahankan nilai sebelumnya.
-		row, err = tx.ShoppingItem(id)
+		row, err = tx.ShoppingPlans().ShoppingItem(id)
 		return err
 	})
 	return row, err
 }
 
-func (s *Service) MoveShoppingItems(ctx context.Context, user model.Pengguna, in ShoppingMoveInput) error {
+func (s *ShoppingPlanService) MoveShoppingItems(ctx context.Context, user model.Pengguna, in ShoppingMoveInput) error {
 	if err := shoppingPermission(user, true); err != nil {
 		return err
 	}
@@ -191,29 +197,29 @@ func (s *Service) MoveShoppingItems(ctx context.Context, user model.Pengguna, in
 			return err
 		}
 	}
-	return s.Store.Transaction(ctx, func(tx *repository.Store) error {
+	return s.store.Transaction(ctx, func(tx *repository.Store) error {
 		if err := shoppingSource(tx, in.SumberPembelianID); err != nil {
 			return err
 		}
-		rows, err := tx.LockShoppingItems(in.IDs)
+		rows, err := tx.ShoppingPlans().LockShoppingItems(in.IDs)
 		if err != nil {
 			return err
 		}
 		if len(rows) != len(in.IDs) {
 			return repository.ErrNotFound
 		}
-		return tx.MoveShoppingItems(in.IDs, in.SumberPembelianID, in.Tanggal, user.ID)
+		return tx.ShoppingPlans().MoveShoppingItems(in.IDs, in.SumberPembelianID, in.Tanggal, user.ID)
 	})
 }
 
-func (s *Service) EditShoppingItem(ctx context.Context, user model.Pengguna, id int64, in ShoppingItemInput) (model.RencanaBelanjaItem, error) {
+func (s *ShoppingPlanService) EditShoppingItem(ctx context.Context, user model.Pengguna, id int64, in ShoppingItemInput) (model.RencanaBelanjaItem, error) {
 	var row model.RencanaBelanjaItem
 	if err := shoppingPermission(user, true); err != nil {
 		return row, err
 	}
-	err := s.Store.Transaction(ctx, func(tx *repository.Store) error {
+	err := s.store.Transaction(ctx, func(tx *repository.Store) error {
 		var err error
-		row, err = tx.LockShoppingItem(id)
+		row, err = tx.ShoppingPlans().LockShoppingItem(id)
 		if err != nil {
 			return err
 		}
@@ -222,18 +228,39 @@ func (s *Service) EditShoppingItem(ctx context.Context, user model.Pengguna, id 
 			return err
 		}
 		// Tempat beli/tanggal sengaja tidak diterima oleh DTO edit umum.
-		if err := tx.EditShoppingItem(id, user.ID, next); err != nil {
+		if err := tx.ShoppingPlans().EditShoppingItem(id, user.ID, next); err != nil {
 			return err
 		}
-		row, err = tx.ShoppingItem(id)
+		row, err = tx.ShoppingPlans().ShoppingItem(id)
 		return err
 	})
 	return row, err
 }
 
-func (s *Service) DeleteShoppingItem(ctx context.Context, user model.Pengguna, id int64) error {
+func (s *ShoppingPlanService) DeleteShoppingItem(ctx context.Context, user model.Pengguna, id int64) error {
 	if err := shoppingPermission(user, true); err != nil {
 		return err
 	}
-	return s.Store.WithContext(ctx).DeleteShoppingItem(id, user.ID, time.Now())
+	return s.store.WithContext(ctx).ShoppingPlans().DeleteShoppingItem(id, user.ID, time.Now())
+}
+
+type ShoppingCalendarDay = repository.ShoppingCalendarDay
+
+func (s *ShoppingPlanService) ShoppingSources(ctx context.Context) ([]model.SumberPembelian, error) {
+	return s.store.WithContext(ctx).ShoppingPlans().ShoppingSources()
+}
+
+func (s *ShoppingPlanService) ShoppingCalendar(ctx context.Context, month string) ([]ShoppingCalendarDay, error) {
+	start, err := time.Parse("2006-01", month)
+	if err != nil || start.Year() < 1 || start.Year() > 9999 || start.Format("2006-01") != month {
+		return nil, apperror.Invalid("Bulan harus berformat YYYY-MM")
+	}
+	return s.store.WithContext(ctx).ShoppingPlans().ShoppingCalendar(start, start.AddDate(0, 1, 0))
+}
+
+func (s *ShoppingPlanService) ListShoppingItems(ctx context.Context, date string, limit, offset int) ([]model.RencanaBelanjaItem, error) {
+	if _, err := ShoppingDate(date); err != nil {
+		return nil, err
+	}
+	return s.store.WithContext(ctx).ShoppingPlans().ListShoppingItems(date, limit, offset)
 }

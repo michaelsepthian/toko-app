@@ -87,57 +87,11 @@ func item(row model.Detail) TransactionItemResponse {
 	return TransactionItemResponse{BaseResponse: base(row.Base), NamaProduk: row.NamaProduk, ProdukID: row.ProdukID, Jumlah: row.Jumlah, Diskon: row.Diskon, Subtotal: row.Subtotal}
 }
 
-type SaleItemResponse struct {
-	TransactionItemResponse
-	PenjualanID int64           `json:"penjualan_id"`
-	HargaJual   decimal.Decimal `json:"harga_jual"`
+type CancelTransactionRequest struct {
+	Alasan string `json:"alasan"`
 }
 
-type PurchaseItemResponse struct {
-	TransactionItemResponse
-	PembelianID int64           `json:"pembelian_id"`
-	HargaBeli   decimal.Decimal `json:"harga_beli"`
-}
-
-type SaleResponse struct {
-	TransactionHeaderResponse
-	TanggalPendapatan string             `json:"tanggal_pendapatan"`
-	PenanggungBiaya   string             `json:"penanggung_biaya"`
-	TotalTagihan      decimal.Decimal    `json:"total_tagihan"`
-	JumlahDibayar     decimal.Decimal    `json:"jumlah_dibayar"`
-	Kembalian         decimal.Decimal    `json:"kembalian"`
-	Detail            []SaleItemResponse `json:"detail"`
-}
-
-func Sale(row model.Penjualan) SaleResponse {
-	return SaleResponse{
-		TransactionHeaderResponse: header(row.Header), TanggalPendapatan: string(row.TanggalPendapatan),
-		PenanggungBiaya: string(row.PenanggungBiaya), TotalTagihan: row.TotalTagihan, JumlahDibayar: row.JumlahDibayar, Kembalian: row.Kembalian,
-		Detail: Map(row.Detail, func(d model.DetailPenjualan) SaleItemResponse {
-			return SaleItemResponse{TransactionItemResponse: item(d.Detail), PenjualanID: d.PenjualanID, HargaJual: d.HargaJual}
-		}),
-	}
-}
-
-type SaleDetailResponse struct {
-	SaleResponse
-	NamaKasir string `json:"nama_kasir"`
-}
-
-type PurchaseResponse struct {
-	TransactionHeaderResponse
-	SumberPembelianID *int64                 `json:"sumber_pembelian_id"`
-	NomorNota         *string                `json:"nomor_nota"`
-	TotalPembayaran   decimal.Decimal        `json:"total_pembayaran"`
-	Detail            []PurchaseItemResponse `json:"detail"`
-}
-
-func Purchase(row model.Pembelian) PurchaseResponse {
-	return PurchaseResponse{
-		TransactionHeaderResponse: header(row.Header), SumberPembelianID: row.SumberPembelianID,
-		NomorNota: row.NomorNota, TotalPembayaran: row.TotalPembayaran,
-		Detail: Map(row.Detail, func(d model.DetailPembelian) PurchaseItemResponse {
-			return PurchaseItemResponse{TransactionItemResponse: item(d.Detail), PembelianID: d.PembelianID, HargaBeli: d.HargaBeli}
-		}),
-	}
+type CancelTransactionResponse struct {
+	ID     int64  `json:"id"`
+	Status string `json:"status"`
 }

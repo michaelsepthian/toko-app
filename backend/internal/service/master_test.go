@@ -49,7 +49,7 @@ func TestMasterServiceValidatesAndBuildsAuditBeforePersistence(t *testing.T) {
 }
 
 func TestMasterValidationDoesNotNeedDatabase(t *testing.T) {
-	svc := &Service{}
+	svc := NewMasterDataService(nil)
 	if _, err := svc.Products().Create(context.Background(), 1, ProductInput{}); err == nil {
 		t.Fatal("invalid product accepted")
 	}

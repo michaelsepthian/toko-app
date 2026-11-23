@@ -2,7 +2,10 @@
 // Mapping dilakukan eksplisit agar kolom baru tidak otomatis terekspos di API.
 package dto
 
-import "time"
+import (
+	"time"
+	"toko/backend/internal/model"
+)
 
 type Envelope[T any] struct {
 	Data T `json:"data"`
@@ -40,4 +43,12 @@ func Map[M, R any](rows []M, convert func(M) R) []R {
 		result[i] = convert(row)
 	}
 	return result
+}
+
+func base(row model.Base) BaseResponse {
+	return BaseResponse{ID: row.ID, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+}
+
+func audit(row model.Audit) AuditResponse {
+	return AuditResponse{CreatedBy: row.CreatedBy, UpdatedBy: row.UpdatedBy}
 }

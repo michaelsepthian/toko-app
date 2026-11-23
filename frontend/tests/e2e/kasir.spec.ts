@@ -9,14 +9,16 @@ async function mockAPI(
   stock = '10',
   productCount = 1,
   openPage = true,
+  missingPricesAndBarcode = false,
 ) {
   const calls: { path: string; body: Record<string, unknown> }[] = []
   const product = {
     id: 1,
     nama: 'Beras Ramos',
     sku: 'BR-001',
-    barcode: '0012345678901',
-    harga_jual: '10000',
+    barcode: missingPricesAndBarcode ? null : '0012345678901',
+    harga_jual: missingPricesAndBarcode ? '0' : '10000',
+    harga_jual_terisi: !missingPricesAndBarcode,
     stok_minimum: '2',
     kategori_id: 1,
     satuan_id: 1,
@@ -71,6 +73,8 @@ async function mockAPI(
   }))
   let version = 1
   let dropped = false
+  const stockByProduct = new Map<number, string>()
+  const costByProduct = new Map<number, string | null>()
   const cors = {
     'access-control-allow-origin': 'http://127.0.0.1:3007',
     'access-control-allow-credentials': 'true',
@@ -168,7 +172,14 @@ async function mockAPI(
         }
       } else {
         result = { id: 9, ...body }
-        if (path === '/produk') {
+        if (path === '/produk/cepat') {
+          const id = products.length + 1
+          result = { ...product, ...body, id, harga_jual: '0', harga_jual_terisi: false }
+          products.push(result as typeof product)
+          stockByProduct.set(id, body.stok_awal)
+          costByProduct.set(id, body.harga_beli_acuan)
+          version++
+        } else if (path === '/produk') {
           products.push(result as typeof product)
           version++
         }
@@ -176,6 +187,26 @@ async function mockAPI(
     } else if (request.method() === 'PUT' && path.endsWith('/favorit')) {
       const product = products.find((product) => product.id === Number(path.split('/')[2]))!
       product.is_favorit = request.postDataJSON().is_favorit
+      version++
+      result = product
+    } else if (request.method() === 'PUT' && path.endsWith('/harga')) {
+      const product = products.find((product) => product.id === Number(path.split('/')[2]))!
+      const body = request.postDataJSON()
+      calls.push({ path, body })
+      if ('harga_beli_acuan' in body) costByProduct.set(product.id, body.harga_beli_acuan)
+      if ('harga_jual' in body) {
+        product.harga_jual = body.harga_jual ?? '0'
+        product.harga_jual_terisi = body.harga_jual !== null
+      }
+      version++
+      result = product
+    } else if (request.method() === 'PUT' && /^\/produk\/\d+$/.test(path)) {
+      const product = products.find((product) => product.id === Number(path.split('/')[2]))!
+      const body = request.postDataJSON()
+      calls.push({ path, body })
+      const { harga_beli_acuan, ...fields } = body
+      if ('harga_beli_acuan' in body) costByProduct.set(product.id, harga_beli_acuan)
+      Object.assign(product, fields)
       version++
       result = product
     } else {
@@ -197,6 +228,21 @@ async function mockAPI(
       if (path === '/master-data/version') result = { version: String(version) }
       if (path === '/stok/ringkasan')
         result = products.map((product) => ({ id: product.id, stok: stock, stok_minimum: '2' }))
+      if (path === '/stok/produk')
+        result = url.searchParams
+          .getAll('produk_id')
+          .map(Number)
+          .map((id) => ({
+            id,
+            stok: stockByProduct.get(id) ?? stock,
+            ...(role === 'PEMILIK'
+              ? {
+                  harga_beli_acuan: costByProduct.get(id) ?? null,
+                  harga_beli_terakhir:
+                    missingPricesAndBarcode || stockByProduct.has(id) ? null : '8000',
+                }
+              : {}),
+          }))
       if (path === '/me') result = { id: 1, nama: 'Kasir Test', peran: role }
       if (path === '/produk')
         result =
@@ -222,9 +268,11 @@ async function mockAPI(
   await page.getByLabel('Password', { exact: true }).fill('password')
   await page.getByRole('button', { name: 'Masuk', exact: true }).click()
   await expect(page.getByRole('navigation', { name: 'Menu utama' })).toBeVisible()
-  await expect(
-    page.getByRole('button', { name: 'Tambah Beras Ramos ke keranjang', exact: true }),
-  ).toBeVisible()
+  if (!missingPricesAndBarcode) {
+    await expect(
+      page.getByRole('button', { name: 'Tambah Beras Ramos ke keranjang', exact: true }),
+    ).toBeVisible()
+  }
   return calls
 }
 
@@ -371,8 +419,13 @@ test('penjualan menyembunyikan stok dan tetap dapat dibayar; F9 kosongkan keranj
   await expect(page.getByLabel('Jumlah Beras Ramos')).toHaveValue('1')
   await expect(page.locator('.sale-cart')).not.toContainText('Stok')
   await expect(card).not.toContainText('Stok')
-  page.once('dialog', (dialog) => dialog.accept())
   await page.keyboard.press('F9')
+  const clear = page.getByRole('dialog', { name: 'Kosongkan daftar belanja Transaksi 1?' })
+  await expect(clear.getByRole('button', { name: 'Batal' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByLabel('Jumlah Beras Ramos')).toHaveValue('1')
+  await page.keyboard.press('F9')
+  await clear.getByRole('button', { name: 'Kosongkan daftar', exact: true }).click()
   await expect(page.getByLabel('Jumlah Beras Ramos')).toHaveCount(0)
   await expect(page.getByLabel('Cari atau scan produk penjualan')).toBeFocused()
   await page.keyboard.press('Enter')
@@ -600,14 +653,14 @@ test('nominal form baru kosong dan diskon serta tarif kosong dikirim sebagai nol
   const nav = page.getByRole('navigation', { name: 'Menu utama' })
   await nav.getByRole('button', { name: 'Produk', exact: true }).click()
   await page.getByRole('button', { name: 'Tambah Produk', exact: true }).click()
-  const price = page.getByLabel('Harga jual', { exact: true })
+  const price = page.getByLabel('Harga beli (opsional)', { exact: true })
   await expect(price).toHaveValue('')
   await price.pressSequentially('0015000')
   await expect(price).toHaveValue('15.000')
   await price.fill('0,50')
   await expect(price).toHaveValue('0,50')
-  page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Tutup form produk', exact: true }).click()
+  await page.getByRole('button', { name: 'Buang isian' }).click()
   await page.locator('.pos-more > summary').click()
   await nav.getByRole('button', { name: 'Pembelian', exact: true }).click()
   await page.getByRole('button', { name: /Sembako.*BR-001.*Beras Ramos/ }).click()
@@ -702,11 +755,11 @@ for (const width of [320, 390, 768, 1440]) {
     await expect(page.getByRole('dialog', { name: 'Tambah Produk', exact: true })).toBeVisible()
     await expect(page.getByLabel('Nama produk', { exact: true })).toBeFocused()
     await page.getByRole('button', { name: 'Tutup form produk', exact: true }).click()
-    const productRow = page.getByRole('button', { name: 'Edit Beras Ramos', exact: true })
-    await productRow.getByText('Beras Ramos', { exact: true }).click()
+    const productRow = page.getByRole('button', { name: 'Edit produk Beras Ramos', exact: true })
+    await productRow.click()
     await expect(page.getByRole('dialog', { name: 'Edit Produk', exact: true })).toBeVisible()
     await expect(page.getByLabel('Nama produk', { exact: true })).toHaveValue('Beras Ramos')
-    await expect(productRow.locator('svg')).toHaveCount(0)
+    await expect(productRow.locator('svg')).toHaveCount(1)
     await noOverflow()
     await page.screenshot({ path: `test-results/product-editor-${width}.png` })
     await page.keyboard.press('Escape')
@@ -977,14 +1030,14 @@ for (const width of [390, 1440]) {
 }
 
 for (const width of [390, 1440]) {
-  test(`edit produk melalui baris dan simpan modal ${width}px`, async ({ page }) => {
+  test(`edit produk melalui ikon pensil dan simpan modal ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await mockAPI(page)
     await page
       .getByRole('navigation', { name: 'Menu utama' })
       .getByRole('button', { name: 'Produk', exact: true })
       .click()
-    const row = page.getByRole('button', { name: 'Edit Beras Ramos', exact: true })
+    const row = page.getByRole('button', { name: 'Edit produk Beras Ramos', exact: true })
     await row.focus()
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Edit Produk', exact: true })
@@ -1043,11 +1096,455 @@ test('kasir melihat daftar produk tanpa akses modal edit', async ({ page }) => {
     .getByRole('navigation', { name: 'Menu utama' })
     .getByRole('button', { name: 'Produk', exact: true })
     .click()
-  await expect(page.locator('.product-list-row')).toContainText('Beras Ramos')
-  await expect(page.getByRole('button', { name: 'Edit Beras Ramos', exact: true })).toHaveCount(0)
+  await expect(page.locator('.product-table-row')).toContainText('Beras Ramos')
+  await expect(page.getByRole('columnheader', { name: 'Harga Beli', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Tambah Produk', exact: true })).toHaveCount(0)
-  await page.locator('.product-list-row').click()
+  await page.getByRole('rowheader', { name: 'Beras Ramos', exact: true }).click()
+  await expect(page.locator('.product-table-row')).toContainText('10 pcs')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Edit produk Beras Ramos' })).toHaveCount(0)
+})
+
+test('acuan tetap terlihat, berlaku lintas halaman dan hanya merekomendasikan harga', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const calls = await mockAPI(page, 'PEMILIK', false, '10', 55)
+  await page
+    .getByRole('navigation', { name: 'Menu utama' })
+    .getByRole('button', { name: 'Produk', exact: true })
+    .click()
+  const table = page.getByRole('table', { name: 'Tabel daftar produk' })
+  const review = page.getByRole('table', { name: 'Tabel produk untuk diperiksa' })
+  const first = table
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader', { name: 'Produk Uji 55', exact: true }) })
+  await expect(first).toContainText('Rp 10.000')
+  const target = page.getByLabel('Acuan markup (%)', { exact: true })
+  await expect(target).toHaveValue('6')
+  await target.fill('30')
+  await page.getByRole('button', { name: 'Terapkan Acuan' }).click()
+  await expect(first).toContainText('Perlu check')
+  await expect(first).toContainText('Rekomendasi Rp 10.400')
+  await expect(first.getByRole('cell').nth(3)).toHaveText('Rp 10.000')
+  await expect(table.getByRole('columnheader', { name: 'Markup', exact: true })).toHaveCount(0)
+  const scrollRegion = page.getByRole('region', { name: 'Tabel daftar produk' })
+  expect(
+    await scrollRegion.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth
+      element.scrollTop = 400
+      const name = element.querySelector('thead th')
+      return (
+        element.scrollLeft > 0 &&
+        element.scrollTop > 0 &&
+        !!name &&
+        Math.abs(name.getBoundingClientRect().top - element.getBoundingClientRect().top) <= 2 &&
+        Math.abs(name.getBoundingClientRect().left - element.getBoundingClientRect().left) <= 2
+      )
+    }),
+  ).toBe(true)
+  const toolbar = page.getByRole('button', { name: 'Terapkan Acuan' })
+  await expect(toolbar).toBeInViewport()
+  const recommendation = first.getByRole('button', { name: 'Rekomendasi Rp 10.400' })
+  await expect(recommendation.getByText('Rp 10.400', { exact: true })).toHaveCSS(
+    'white-space',
+    'nowrap',
+  )
+  await recommendation.click()
+  await expect(first).toHaveCount(0)
+  await expect(review.getByText('Oke', { exact: true })).toBeVisible()
+  await expect(review.getByRole('cell').nth(3)).toHaveText('Rp 10.400')
+
+  const header = review.getByRole('columnheader', { name: 'Nama Produk' })
+  const handle = header.getByRole('separator', { name: 'Lebar kolom Nama Produk' })
+  await handle.scrollIntoViewIfNeeded()
+  const width = (await header.boundingBox())!.width
+  const grip = (await handle.boundingBox())!
+  const touch = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 }
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touch] })
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ ...touch, x: touch.x + 28 }],
+  })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await cdp.detach()
+  await expect.poll(async () => (await header.boundingBox())!.width).toBe(width + 28)
+
+  await page.locator('.product-list .product-page-end').scrollIntoViewIfNeeded()
+  const last = table
+    .getByRole('row')
+    .filter({ has: page.getByRole('rowheader', { name: 'Beras Ramos', exact: true }) })
+  await expect(last).toContainText('Rekomendasi Rp 10.400')
+  await last.getByRole('button', { name: 'Edit produk Beras Ramos', exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit Produk' })
+  await editor.getByLabel('Acuan markup (%)', { exact: true }).fill('40')
+  await expect(editor.getByText('Rp 11.200', { exact: true })).toHaveCSS('white-space', 'nowrap')
+  await expect(editor.getByLabel('Harga jual', { exact: true })).toHaveValue('10.000')
+  await editor.getByRole('button', { name: 'Rekomendasi' }).click()
+  await expect(editor.getByLabel('Harga jual', { exact: true })).toHaveValue('11.200')
+  expect(calls.filter((call) => call.path.startsWith('/produk'))).toHaveLength(0)
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('toko:product-markup:1')))
+    .toBe('30')
+})
+
+test('edit harga langsung menampilkan catatan berurutan dan menyimpan draf setelah konfirmasi', async ({
+  page,
+}) => {
+  const calls = await mockAPI(page, 'PEMILIK', false, '10', 1, true, true)
+  await page
+    .getByRole('navigation', { name: 'Menu utama' })
+    .getByRole('button', { name: 'Produk', exact: true })
+    .click()
+  const row = page.locator('.product-table-row')
+  const notes = row.locator('.product-price-note > span')
+  await expect(notes).toHaveText(['Set harga beli', 'Harga jual belum ada', 'Barcode belum ada'])
+  await row.getByRole('button', { name: 'Ubah harga beli beras ramos', exact: true }).dblclick()
+  await row.getByRole('textbox', { name: 'Harga beli Beras Ramos' }).fill('5000')
+  const sale = row.getByRole('button', { name: 'Ubah harga jual beras ramos', exact: true })
+  await expect(sale).toHaveText('Rp 5.300')
+  await expect(notes).toHaveText(['Barcode belum ada'])
+  await row.getByRole('textbox', { name: 'Harga beli Beras Ramos' }).press('Enter')
+  const review = page.getByRole('table', { name: 'Tabel produk untuk diperiksa' })
+  await expect(review.getByRole('rowheader', { name: 'Beras Ramos' })).toBeVisible()
+  const reviewCheck = review.getByRole('checkbox', { name: 'Sudah diperiksa Beras Ramos' })
+  await expect(reviewCheck).not.toBeChecked()
+  await expect(row.getByRole('button', { name: 'Ubah harga beli beras ramos' })).toBeFocused()
+  await sale.press('Enter')
+  await row.getByRole('textbox', { name: 'Harga jual Beras Ramos' }).fill('4900')
+  await expect(notes).toHaveText(['Perlu check', 'Barcode belum ada'])
+  await row.getByRole('button', { name: 'Rekomendasi Rp 5.300' }).click()
+  await expect(sale).toHaveText('Rp 5.300')
+  await expect(notes).toHaveText(['Barcode belum ada'])
+  expect(calls.filter((call) => call.path === '/produk/1/harga')).toHaveLength(0)
+
+  const failOnce = async (route: import('@playwright/test').Route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    await page.unroute('**/produk/1/harga', failOnce)
+    await route.fulfill({
+      status: 500,
+      headers: {
+        'access-control-allow-origin': 'http://127.0.0.1:3007',
+        'access-control-allow-credentials': 'true',
+      },
+      json: { error: { message: 'Gagal menyimpan harga' } },
+    })
+  }
+  await page.route('**/produk/1/harga', failOnce)
+  const save = row.getByRole('button', { name: 'Simpan harga Beras Ramos' })
+  await expect(row.locator('.product-row-actions > button').last()).toHaveAccessibleName(
+    'Simpan harga Beras Ramos',
+  )
+  await save.click()
+  await expect(row.getByRole('alert')).toHaveText('Gagal menyimpan harga')
+  await expect(sale).toHaveText('Rp 5.300')
+  await save.click()
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Harga Beras Ramos tersimpan.' }),
+  ).toBeVisible()
+  await expect(save).toHaveCount(0)
+  await expect(sale).toHaveText('Rp 5.300')
+  await expect(reviewCheck).toBeChecked()
+  await page.getByRole('button', { name: 'Sudah Cek Semua' }).click()
+  await expect(review).toHaveCount(0)
+  expect(calls.filter((call) => call.path === '/produk/1/harga').map((call) => call.body)).toEqual([
+    { harga_beli_acuan: '5000', harga_jual: '5300' },
+  ])
+  await page.reload()
+  await page
+    .getByRole('navigation', { name: 'Menu utama' })
+    .getByRole('button', { name: 'Produk', exact: true })
+    .click()
+  await expect(sale).toHaveText('Rp 5.300')
+  await expect(notes).toHaveText(['Barcode belum ada'])
+})
+
+test('periksa produk tanpa mengubah harga dan bagikan pengaturan kolom', async ({ page }) => {
+  const calls = await mockAPI(page, 'PEMILIK', false, '10', 2)
+  const menu = page.getByRole('navigation', { name: 'Menu utama' })
+  const productTab = menu.getByRole('button', { name: 'Produk', exact: true })
+  await productTab.click()
+  const catalog = page.getByRole('table', { name: 'Tabel daftar produk' })
+  const review = page.getByRole('table', { name: 'Tabel produk untuk diperiksa' })
+  const rowName = page.getByRole('rowheader', { name: 'Beras Ramos', exact: true })
+  await expect(review).toHaveCount(0)
+  await expect(catalog.getByRole('columnheader', { name: 'Aksi' })).toHaveCSS(
+    'text-align',
+    'center',
+  )
+  await expect(catalog.locator('.product-row-actions').first()).toHaveCSS(
+    'justify-content',
+    'center',
+  )
+  await catalog
+    .getByRole('row')
+    .filter({ has: rowName })
+    .getByRole('button', { name: 'Periksa' })
+    .click()
+  await expect(catalog.getByRole('rowheader', { name: 'Beras Ramos' })).toHaveCount(0)
+  const checkbox = review.getByRole('checkbox', { name: 'Sudah diperiksa Beras Ramos' })
+  await expect(checkbox).toBeFocused()
+  await expect(checkbox).toBeChecked()
+  await expect(checkbox.locator('svg')).toBeVisible()
+  await expect(checkbox).toHaveText('')
+  await expect(review.locator('.product-row-actions')).toHaveCSS('justify-content', 'center')
+  const finish = page.getByRole('button', { name: 'Sudah Cek Semua' })
+  await expect(finish).toBeEnabled()
+  await page.getByLabel('Cari daftar produk').fill('Uji 2')
+  await expect(catalog.getByRole('rowheader', { name: 'Produk Uji 2' })).toBeVisible()
+  await expect(review.getByRole('rowheader', { name: 'Beras Ramos' })).toBeVisible()
+  const columns = page.getByRole('group', { name: 'Kolom' })
+  await columns.getByRole('checkbox', { name: 'Stok' }).uncheck()
+  await expect(catalog.getByRole('columnheader', { name: 'Stok' })).toHaveCount(0)
+  await expect(review.getByRole('columnheader', { name: 'Stok' })).toHaveCount(0)
+  await expect(review.getByRole('columnheader', { name: 'Barcode' })).toBeVisible()
+  await columns.getByRole('checkbox', { name: 'Barcode' }).uncheck()
+  await expect(catalog.getByRole('columnheader', { name: 'Barcode' })).toHaveCount(0)
+  await expect(review.getByRole('columnheader', { name: 'Barcode' })).toHaveCount(0)
+  const header = review.getByRole('columnheader', { name: 'Nama Produk' })
+  const handle = header.getByRole('separator', { name: 'Lebar kolom Nama Produk' })
+  const originalWidth = (await header.boundingBox())!.width
+  await handle.press('ArrowRight')
+  await expect.poll(async () => (await header.boundingBox())!.width).toBe(originalWidth + 16)
+  const point = (await handle.boundingBox())!
+  await page.mouse.move(point.x + point.width / 2, point.y + point.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(point.x + point.width / 2 + 40, point.y + point.height / 2)
+  await page.mouse.up()
+  const resizedWidth = originalWidth + 56
+  await expect.poll(async () => (await header.boundingBox())!.width).toBe(resizedWidth)
+  await expect
+    .poll(
+      async () =>
+        (await catalog.getByRole('columnheader', { name: 'Nama Produk' }).boundingBox())!.width,
+    )
+    .toBe(resizedWidth)
+  await menu.getByRole('button', { name: 'Penjualan', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await productTab.click()
+  await expect(checkbox).toBeChecked()
+  await expect(columns.getByRole('checkbox', { name: 'Stok' })).not.toBeChecked()
+  await expect(columns.getByRole('checkbox', { name: 'Barcode' })).not.toBeChecked()
+  await expect.poll(async () => (await header.boundingBox())!.width).toBe(resizedWidth)
+  await page.getByLabel('Acuan markup (%)').fill('30')
+  await page.getByRole('button', { name: 'Terapkan Acuan' }).click()
+  await expect(review.getByText('Perlu check')).toBeVisible()
+  await checkbox.press('Space')
+  await expect(checkbox).not.toBeChecked()
+  await expect(finish).toBeDisabled()
+  await checkbox.click()
+  await expect(checkbox).toBeChecked()
+  await expect(finish).toBeEnabled()
+  await finish.click()
+  await expect(review).toHaveCount(0)
+  await expect(catalog.getByRole('rowheader', { name: 'Beras Ramos' })).toBeVisible()
+  expect(calls.filter((call) => call.path.startsWith('/produk'))).toHaveLength(0)
+})
+
+test('keluarkan satu produk dari daftar periksa dan konfirmasi pembuangan draf', async ({
+  page,
+}) => {
+  const calls = await mockAPI(page, 'PEMILIK', false, '10', 2)
+  await page.getByRole('button', { name: 'Produk', exact: true }).click()
+  const catalog = page.getByRole('table', { name: 'Tabel daftar produk' })
+  const review = page.getByRole('table', { name: 'Tabel produk untuk diperiksa' })
+  const periksa = catalog.getByRole('button', { name: 'Periksa Beras Ramos' })
+  const remove = review.getByRole('button', { name: 'Keluarkan Beras Ramos dari daftar periksa' })
+  const otherProduct = review.getByRole('rowheader', { name: 'Produk Uji 2' })
+  const dialog = page.getByRole('dialog', { name: 'Keluarkan produk dari daftar periksa?' })
+
+  await periksa.click()
+  await catalog.getByRole('button', { name: 'Periksa Produk Uji 2' }).click()
+  await remove.click()
+  await expect(remove).toHaveCount(0)
+  await expect(periksa).toBeVisible()
+  await expect(otherProduct).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+
+  await catalog.getByRole('button', { name: 'Ubah harga jual beras ramos' }).press('Enter')
+  const input = page.getByRole('textbox', { name: 'Harga jual Beras Ramos' })
+  await input.fill('12800')
+  await input.press('Enter')
+  await remove.click()
+  await expect(dialog.getByRole('button', { name: 'Batal' })).toBeFocused()
+  await dialog.getByRole('button', { name: 'Batal' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(review.getByRole('button', { name: 'Ubah harga jual beras ramos' })).toHaveText(
+    'Rp 12.800',
+  )
+  await remove.click()
+  await dialog.getByRole('button', { name: 'Keluarkan', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(remove).toHaveCount(0)
+  await expect(otherProduct).toBeVisible()
+  await expect(catalog.getByRole('button', { name: 'Ubah harga jual beras ramos' })).toHaveText(
+    'Rp 10.000',
+  )
+  await expect(page.getByRole('button', { name: 'Sudah Cek Semua' })).toBeEnabled()
+  expect(calls.filter((call) => call.path.startsWith('/produk'))).toHaveLength(0)
+})
+
+test('peringatan pindah menu membedakan draf dan tanda periksa', async ({ page }) => {
+  const calls = await mockAPI(page)
+  const productTab = page.getByRole('button', { name: 'Produk', exact: true })
+  const cashierTab = page.getByRole('button', { name: 'Penjualan', exact: true })
+  await productTab.click()
+  const catalog = page.getByRole('table', { name: 'Tabel daftar produk' })
+  const review = page.getByRole('table', { name: 'Tabel produk untuk diperiksa' })
+  await catalog.getByRole('button', { name: 'Ubah harga jual beras ramos' }).press('Enter')
+  const activeInput = page.getByRole('textbox', { name: 'Harga jual Beras Ramos' })
+  await activeInput.fill('12800')
+  await activeInput.press('Enter')
+  await expect(review.getByRole('rowheader', { name: 'Beras Ramos' })).toBeVisible()
+  await review.getByRole('button', { name: 'Ubah harga jual beras ramos' }).press('Enter')
+  await activeInput.fill('10000')
+  await activeInput.press('Enter')
+  await expect(review).toHaveCount(0)
+  await expect(catalog.getByRole('button', { name: 'Ubah harga jual beras ramos' })).toBeFocused()
+
+  await catalog.getByRole('button', { name: 'Periksa' }).click()
+  const sale = review.getByRole('button', { name: 'Ubah harga jual beras ramos' })
+  const input = review.getByRole('textbox', { name: 'Harga jual Beras Ramos' })
+  await sale.press('Enter')
+  await input.fill('12900')
+  await input.press('Enter')
+  const warning = page.getByRole('dialog', { name: 'Ada produk yang belum disimpan' })
+  await cashierTab.click()
+  await expect(warning).toBeVisible()
+  await expect(warning.getByRole('button', { name: 'Tetap di Produk' })).toBeFocused()
+  await warning.getByRole('button', { name: 'Tetap di Produk' }).click()
+  await expect(warning).toHaveCount(0)
+  await expect(sale).toHaveText('Rp 12.900')
+  await cashierTab.click()
+  await page.keyboard.press('Escape')
+  await expect(warning).toHaveCount(0)
+  await expect(sale).toHaveText('Rp 12.900')
+  await cashierTab.click()
+  await warning.getByRole('button', { name: 'Tinggalkan' }).click()
+  await expect(cashierTab).toHaveAttribute('aria-current', 'page')
+  await productTab.click()
+  await expect(sale).toHaveText('Rp 10.000')
+  expect(calls.filter((call) => call.path.startsWith('/produk'))).toHaveLength(0)
+
+  await sale.press('Enter')
+  await input.fill('12800')
+  await input.press('Enter')
+  await sale.press('Enter')
+  await input.fill('10000')
+  await input.press('Enter')
+  await expect(review.getByRole('button', { name: 'Simpan harga Beras Ramos' })).toHaveCount(0)
+  await cashierTab.click()
+  await expect(cashierTab).toHaveAttribute('aria-current', 'page')
+  await expect(warning).toHaveCount(0)
+})
+
+test('simpan harga aktif menahan navigasi hingga respons diterima', async ({ page }) => {
+  await mockAPI(page)
+  const productTab = page.getByRole('button', { name: 'Produk', exact: true })
+  await productTab.click()
+  const review = page.getByRole('table', { name: 'Tabel produk untuk diperiksa' })
+  await page.getByRole('button', { name: 'Ubah harga jual beras ramos' }).press('Enter')
+  const input = page.getByRole('textbox', { name: 'Harga jual Beras Ramos' })
+  await input.fill('13000')
+  await input.press('Enter')
+  let finishSave!: () => void
+  const waitForSave = new Promise<void>((resolve) => {
+    finishSave = resolve
+  })
+  await page.route('**/produk/1/harga', async (route) => {
+    if (route.request().method() === 'PUT') await waitForSave
+    await route.fallback()
+  })
+  try {
+    await review.getByRole('button', { name: 'Simpan harga Beras Ramos' }).click()
+    await expect(
+      review.getByRole('button', { name: 'Keluarkan Beras Ramos dari daftar periksa' }),
+    ).toBeDisabled()
+    await page.locator('.pos-more > summary').click()
+    await page.getByRole('button', { name: 'Data Master', exact: true }).click()
+    const warning = page.getByRole('dialog', { name: 'Ada produk yang belum disimpan' })
+    const leave = warning.getByRole('button', { name: 'Tinggalkan' })
+    await expect(leave).toBeDisabled()
+    await expect(warning).toContainText('Tunggu sampai penyimpanan harga selesai.')
+    await page.keyboard.press('Escape')
+    await expect(warning).toHaveCount(0)
+    await page.locator('.pos-more > summary').click()
+    await page.getByRole('button', { name: 'Data Master', exact: true }).click()
+    await expect(leave).toBeDisabled()
+    finishSave()
+    await expect(leave).toBeEnabled()
+    await leave.click()
+    await expect(review).toHaveCount(0)
+    await productTab.click()
+    await expect(
+      review.getByRole('checkbox', { name: 'Sudah diperiksa Beras Ramos' }),
+    ).toBeChecked()
+    await expect(review.getByRole('button', { name: 'Ubah harga jual beras ramos' })).toHaveText(
+      'Rp 13.000',
+    )
+  } finally {
+    finishSave()
+  }
+})
+
+test('form edit meneruskan draf harga ke hasil pemeriksaan', async ({ page }) => {
+  const calls = await mockAPI(page)
+  await page.getByRole('button', { name: 'Produk', exact: true }).click()
+  await page.getByRole('button', { name: 'Ubah harga jual beras ramos' }).press('Enter')
+  const input = page.getByRole('textbox', { name: 'Harga jual Beras Ramos' })
+  await input.fill('14000')
+  await input.press('Enter')
+  const review = page.getByRole('table', { name: 'Tabel produk untuk diperiksa' })
+  const edit = review.getByRole('button', { name: 'Edit produk Beras Ramos' })
+  const dialog = page.getByRole('dialog', { name: 'Edit Produk' })
+  await edit.click()
+  await expect(dialog.getByLabel('Harga jual', { exact: true })).toHaveValue('14.000')
+  await dialog.getByRole('button', { name: 'Tutup form produk' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(review.getByRole('button', { name: 'Simpan harga Beras Ramos' })).toBeVisible()
+  await edit.click()
+  await dialog.getByRole('button', { name: 'Simpan Produk' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(review.getByRole('checkbox', { name: 'Sudah diperiksa Beras Ramos' })).toBeChecked()
+  await expect(review.getByRole('button', { name: 'Simpan harga Beras Ramos' })).toHaveCount(0)
+  expect(calls.find((call) => call.path === '/produk/1')?.body).toMatchObject({
+    harga_jual: '14000',
+  })
+})
+
+test('produk baru menerima barcode, kategori dan satuan tanpa input harga atau stok', async ({
+  page,
+}) => {
+  const calls = await mockAPI(page)
+  await page
+    .getByRole('navigation', { name: 'Menu utama' })
+    .getByRole('button', { name: 'Produk', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Tambah Produk', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Tambah Produk', exact: true })
+  await form.getByLabel('Nama produk', { exact: true }).fill('Madu Hutan')
+  await expect(form.getByLabel('Barcode', { exact: true })).toHaveAttribute('required', '')
+  await form.getByLabel('Barcode', { exact: true }).fill('0001122')
+  await form.getByRole('button', { name: 'Kategori', exact: true }).click()
+  await page.getByRole('option', { name: 'Sembako', exact: true }).click()
+  await form.getByRole('button', { name: 'Satuan', exact: true }).click()
+  await page.getByRole('option', { name: 'pcs', exact: true }).click()
+  const stock = form.getByLabel('Stok awal (opsional)', { exact: true })
+  await stock.fill('1,25')
+  await expect(stock).toHaveValue('1.25')
+  await stock.clear()
+  await form.getByRole('button', { name: 'Simpan Produk', exact: true }).click()
+  await expect(form).toHaveCount(0)
+  await expect(page.getByRole('row').filter({ hasText: 'Madu Hutan' })).toContainText('Belum diisi')
+  expect(calls.find((call) => call.path === '/produk/cepat')?.body).toMatchObject({
+    nama: 'Madu Hutan',
+    barcode: '0001122',
+    kategori_id: 1,
+    satuan_id: 1,
+    harga_beli_acuan: null,
+    stok_awal: '0',
+  })
 })
 
 for (const width of [320, 1440]) {
@@ -1152,12 +1649,18 @@ for (const width of [320, 390]) {
       .getByRole('button', { name: 'Produk', exact: true })
       .click()
     await page.evaluate(() => scrollTo(0, 1800))
-    await visibleSearch('.product-search-bar', 0)
-    expect((await page.locator('.product-search-bar').boundingBox())!.y).toBeLessThanOrEqual(1)
+    const primaryNav = page.locator('.pos-primary-nav')
+    await expect(primaryNav).toHaveCSS('position', 'fixed')
+    const pinnedNav = (await primaryNav.boundingBox())!
+    const toolbarOffset = pinnedNav.y + pinnedNav.height + 8
+    await visibleSearch('.product-search-bar', toolbarOffset)
+    expect((await page.locator('.product-search-bar').boundingBox())!.y).toBeLessThanOrEqual(
+      toolbarOffset + 1,
+    )
     await page.screenshot({ path: `test-results/sticky-product-search-${width}.png` })
     await page.getByLabel('Cari daftar produk', { exact: true }).fill('Beras')
-    await expect(page.locator('.product-list-row')).toHaveCount(1)
-    await expect(page.locator('.product-list-row')).toContainText('Beras Ramos')
+    await expect(page.locator('.product-table-row')).toHaveCount(1)
+    await expect(page.locator('.product-table-row')).toContainText('Beras Ramos')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 }
@@ -1230,7 +1733,7 @@ for (const width of [390, 1440]) {
     await expect(
       page.locator('.product-list').getByRole('status', { name: 'Memuat daftar produk' }),
     ).toBeVisible()
-    await expect(page.locator('.product-list-row')).toHaveCount(0)
+    await expect(page.locator('.product-table-row')).toHaveCount(0)
     await page.getByLabel('Menu lainnya', { exact: true }).click()
     await nav.getByRole('button', { name: 'Pembelian', exact: true }).click()
     await expect(
@@ -1373,7 +1876,7 @@ for (const width of [390, 1440]) {
     ).toHaveValue('1')
     await page.evaluate(() => scrollTo(0, 0))
     await nav.getByRole('button', { name: 'Produk', exact: true }).click()
-    const rows = page.locator('.product-list-row')
+    const rows = page.locator('.product-table-row')
     await expect(rows).toHaveCount(50)
     await page.locator('.product-list .product-page-end').scrollIntoViewIfNeeded()
     await expect(rows).toHaveCount(100)
@@ -1508,13 +2011,13 @@ test('4275 produk tetap membuka daftar dengan maksimal 50 baris', async ({ page 
   await expect.poll(() => page.locator('.sale-product').count()).toBeLessThan(50)
   const nav = page.getByRole('navigation', { name: 'Menu utama' })
   await nav.getByRole('button', { name: 'Produk', exact: true }).click()
-  await expect(page.locator('.product-list-row')).toHaveCount(50)
+  await expect(page.locator('.product-table-row')).toHaveCount(50)
   await expect(
     page.getByText('50 produk ditampilkan · gulir untuk lainnya', { exact: true }),
   ).toBeVisible()
   await page.getByLabel('Cari daftar produk', { exact: true }).fill('TEST-4275')
-  await expect(page.locator('.product-list-row')).toHaveCount(1)
-  await expect(page.locator('.product-list-row')).toContainText('Produk Uji 4275')
+  await expect(page.locator('.product-table-row')).toHaveCount(1)
+  await expect(page.locator('.product-table-row')).toContainText('Produk Uji 4275')
   await page.evaluate(() => scrollTo(0, 0))
   await page.getByLabel('Menu lainnya', { exact: true }).click()
   await nav.getByRole('button', { name: 'Pembelian', exact: true }).click()

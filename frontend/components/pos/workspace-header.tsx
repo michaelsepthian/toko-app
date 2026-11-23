@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
   Archive,
   Banknote,
@@ -36,6 +36,7 @@ type Props = {
   devices: DeviceSettings
   loading: boolean
   canPrintLastSale: boolean
+  navigationRef: RefObject<HTMLDivElement | null>
   operationalDateRef: (element: HTMLDivElement | null) => void
   onNavigate: (view: View) => void
   onDrawer: () => void
@@ -57,6 +58,7 @@ export function WorkspaceHeader({
   devices,
   loading,
   canPrintLastSale,
+  navigationRef,
   operationalDateRef,
   onNavigate,
   onDrawer,
@@ -220,25 +222,27 @@ export function WorkspaceHeader({
             </div>
           </div>
 
-          <div className="pos-primary-nav">
-            {primary.map((tab) => (
-              <Button
-                key={tab.view}
-                variant={view === tab.view ? 'default' : 'ghost'}
-                aria-label={tab.title}
-                aria-current={view === tab.view ? 'page' : undefined}
-                onClick={() => onNavigate(tab.view)}
-              >
-                <tab.icon />
-                {tab.view === 'shopping' ? (
-                  <span>
-                    <span className="shopping-nav-prefix">Rencana </span>Belanja
-                  </span>
-                ) : (
-                  tab.title
-                )}
-              </Button>
-            ))}
+          <div ref={navigationRef} className="pos-primary-nav-slot">
+            <div className="pos-primary-nav">
+              {primary.map((tab) => (
+                <Button
+                  key={tab.view}
+                  variant={view === tab.view ? 'default' : 'ghost'}
+                  aria-label={tab.title}
+                  aria-current={view === tab.view ? 'page' : undefined}
+                  onClick={() => onNavigate(tab.view)}
+                >
+                  <tab.icon />
+                  {tab.view === 'shopping' ? (
+                    <span>
+                      <span className="shopping-nav-prefix">Rencana </span>Belanja
+                    </span>
+                  ) : (
+                    tab.title
+                  )}
+                </Button>
+              ))}
+            </div>
           </div>
         </nav>
       </div>

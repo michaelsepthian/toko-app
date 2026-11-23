@@ -11,7 +11,7 @@ import (
 )
 
 func TestRegistrationRejectsInvalidCredentialsBeforeDatabase(t *testing.T) {
-	svc := &service.Service{}
+	svc := (&service.SessionService{})
 	for _, input := range []struct{ username, password string }{
 		{"a", "password-test"}, {"bad username", "password-test"}, {"owner", "short"}, {"owner", strings.Repeat("x", 73)},
 	} {

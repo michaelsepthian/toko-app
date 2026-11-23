@@ -10,20 +10,29 @@ import (
 	"toko/backend/internal/repository"
 )
 
+type MasterDataService struct{ store *repository.Store }
+
+func NewMasterDataService(store *repository.Store) *MasterDataService {
+	return &MasterDataService{store: store}
+}
+
 type NameInput struct {
 	Nama      string
 	Deskripsi *string
 }
 type ProductInput struct {
-	KategoriID  int64
-	SatuanID    int64
-	SKU         string
-	Barcode     *string
-	Nama        string
-	HargaJual   decimal.Decimal
-	StokMinimum decimal.Decimal
-	Aktif       bool
-	IsFavorit   bool
+	KategoriID         int64
+	SatuanID           int64
+	SKU                string
+	Barcode            *string
+	Nama               string
+	HargaJual          decimal.Decimal
+	StokMinimum        decimal.Decimal
+	Aktif              bool
+	IsFavorit          bool
+	HargaJualTerisi    *bool
+	HargaBeliAcuan     *decimal.Decimal
+	UbahHargaBeliAcuan bool
 }
 type SourceInput struct {
 	Nama               string
@@ -94,41 +103,35 @@ func (s MasterService[I, M]) Update(ctx context.Context, id, userID int64, input
 	return s.repository.Update(ctx, id, &row)
 }
 
-func (s *Service) Categories() MasterService[NameInput, model.Kategori] {
+func (s *MasterDataService) Categories() MasterService[NameInput, model.Kategori] {
 	return MasterService[NameInput, model.Kategori]{
 		repository: repository.Master[model.Kategori]{
-			Store: s.Store, Path: "kategori", Columns: []string{"nama", "deskripsi"},
+			Store: s.store, Path: "kategori", Columns: []string{"nama", "deskripsi"},
 		},
 		build: buildCategory,
 	}
 }
 
-func (s *Service) Units() MasterService[NameInput, model.Satuan] {
+func (s *MasterDataService) Units() MasterService[NameInput, model.Satuan] {
 	return MasterService[NameInput, model.Satuan]{
 		repository: repository.Master[model.Satuan]{
-			Store: s.Store, Path: "satuan", Columns: []string{"nama"},
+			Store: s.store, Path: "satuan", Columns: []string{"nama"},
 		},
 		build: buildUnit,
 	}
 }
 
-func (s *Service) Products() MasterService[ProductInput, model.Produk] {
+func (s *MasterDataService) Products() MasterService[ProductInput, model.Produk] {
 	return MasterService[ProductInput, model.Produk]{
-		repository: repository.Master[model.Produk]{
-			Store: s.Store, Path: "produk",
-			Columns: []string{
-				"kategori_id", "satuan_id", "sku", "barcode", "nama",
-				"harga_jual", "stok_minimum", "aktif", "is_favorit",
-			},
-		},
-		build: buildProduct,
+		repository: repository.NewProductMaster(s.store),
+		build:      buildProduct,
 	}
 }
 
-func (s *Service) Sources() MasterService[SourceInput, model.SumberPembelian] {
+func (s *MasterDataService) Sources() MasterService[SourceInput, model.SumberPembelian] {
 	return MasterService[SourceInput, model.SumberPembelian]{
 		repository: repository.Master[model.SumberPembelian]{
-			Store: s.Store, Path: "sumber-pembelian",
+			Store: s.store, Path: "sumber-pembelian",
 			Columns: []string{
 				"nama", "jenis", "nama_toko_perusahaan", "nama_kontak",
 				"nomor_telepon", "alamat", "catatan", "aktif",
@@ -138,10 +141,10 @@ func (s *Service) Sources() MasterService[SourceInput, model.SumberPembelian] {
 	}
 }
 
-func (s *Service) Payments() MasterService[PaymentInput, model.MetodePembayaran] {
+func (s *MasterDataService) Payments() MasterService[PaymentInput, model.MetodePembayaran] {
 	return MasterService[PaymentInput, model.MetodePembayaran]{
 		repository: repository.Master[model.MetodePembayaran]{
-			Store: s.Store, Path: "metode-pembayaran",
+			Store: s.store, Path: "metode-pembayaran",
 			Columns: []string{
 				"nama", "jenis", "tarif_persen", "tarif_tetap", "penanggung_biaya",
 				"untuk_penjualan", "untuk_pembelian", "aktif",
@@ -178,9 +181,17 @@ func buildUnit(in NameInput, userID int64) (model.Satuan, error) {
 func buildProduct(in ProductInput, userID int64) (model.Produk, error) {
 	row := model.Produk{Audit: model.NewAudit(userID), KategoriID: in.KategoriID, SatuanID: in.SatuanID,
 		SKU: strings.TrimSpace(in.SKU), Barcode: in.Barcode, Nama: strings.TrimSpace(in.Nama),
-		HargaJual: in.HargaJual, StokMinimum: in.StokMinimum, Aktif: in.Aktif, IsFavorit: in.IsFavorit}
+		HargaJual: in.HargaJual, StokMinimum: in.StokMinimum, Aktif: in.Aktif, IsFavorit: in.IsFavorit,
+		HargaJualBelumDiisi: in.HargaJualTerisi != nil && !*in.HargaJualTerisi,
+		HargaBeliAcuan:      in.HargaBeliAcuan, UbahHargaBeliAcuan: in.UbahHargaBeliAcuan}
 	if row.KategoriID <= 0 || row.SatuanID <= 0 || row.Nama == "" || row.SKU == "" || !Money(row.HargaJual) || row.StokMinimum.IsNegative() || !row.StokMinimum.Equal(row.StokMinimum.Round(3)) {
 		return row, apperror.Invalid("Kategori, satuan, nama, SKU, harga, atau stok minimum tidak valid")
+	}
+	if row.HargaBeliAcuan != nil && !Money(*row.HargaBeliAcuan) {
+		return row, apperror.Invalid("Harga beli tidak valid")
+	}
+	if row.HargaJualBelumDiisi {
+		row.HargaJual = decimal.Zero
 	}
 	return row, nil
 }

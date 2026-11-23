@@ -23,11 +23,18 @@ export type Product = AuditFields & {
   kategori_id: number
   satuan_id: number
   harga_jual: Amount
+  harga_jual_terisi?: boolean
   stok_minimum: Amount
   aktif: boolean
   is_favorit: boolean
 }
 export type Stock = { id: number; stok: Amount; stok_minimum: Amount }
+export type ProductStock = {
+  id: number
+  stok: Amount
+  harga_beli_acuan?: Amount | null
+  harga_beli_terakhir?: Amount | null
+}
 export type Source = AuditFields & {
   id: number
   nama: string

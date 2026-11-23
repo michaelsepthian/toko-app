@@ -34,3 +34,7 @@ func CashPurchaseNote(row model.CatatanBelanja) CashPurchaseNoteResponse {
 		CancellationResponse: cancellation(row.Cancellation), Tanggal: string(row.Tanggal), Total: row.Total,
 		Catatan: row.Catatan, PenggunaID: row.PenggunaID, Status: string(row.Status), PembelianID: row.PembelianID}
 }
+
+type CancelCashPurchaseNoteResponse struct {
+	Dibatalkan bool `json:"dibatalkan"`
+}

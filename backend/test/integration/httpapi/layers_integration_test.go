@@ -73,7 +73,7 @@ func TestLayeredHTTPContractPostgres(t *testing.T) {
 		}
 	}
 	store := &repository.Store{DB: db}
-	svc := &service.Service{JWTKey: testutil.JWTKey, Store: store}
+	svc := service.NewSessionService(store, testutil.JWTKey)
 	session, err := svc.RegisterInitialOwner(ctx, "contract-owner", "password-test")
 	if err != nil {
 		t.Fatal(err)

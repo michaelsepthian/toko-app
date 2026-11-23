@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
-import { ResponsivePanel } from '@/components/ui/responsive-panel'
+import { ResponsivePanel, useConfirmation } from '@/components/ui/responsive-panel'
 import { useContentMotion } from '@/lib/ui-interactions'
 import { useNotice } from '@/lib/use-notice'
 import { all, api, message } from '@/lib/api'
@@ -173,6 +173,7 @@ export function ShoppingPlan({
   data: Data
   masterLoading: boolean
 }) {
+  const confirm = useConfirmation()
   const [today, setToday] = useState(jakartaDay)
   const [selected, setSelected] = useState(today)
   const month = selected.slice(0, 7)
@@ -313,9 +314,16 @@ export function ShoppingPlan({
     setSource('')
     pending.current = null
   }
-  function chooseDate(date: string) {
+  async function chooseDate(date: string) {
     if (date === selected || busyRef.current || pendingChecks.current.size > 0) return
-    if (dirty && !window.confirm('Isian belanjaan belum disimpan. Buang isian dan ganti tanggal?'))
+    if (
+      dirty &&
+      !(await confirm({
+        title: 'Ganti tanggal belanja?',
+        description: 'Isian belanjaan yang belum disimpan akan dibuang.',
+        action: 'Buang isian dan ganti tanggal',
+      }))
+    )
       return
     resetDrafts()
     setSelected(date)
@@ -713,6 +721,7 @@ export function ShoppingPlan({
               ))}
             </div>
             <div className="shopping-form-footer">
+              <span>{drafts.length}/100 barang</span>
               <Button
                 type="button"
                 variant="outline"
@@ -725,7 +734,6 @@ export function ShoppingPlan({
                 <Plus />
                 Tambah baris
               </Button>
-              <span>{drafts.length}/100 barang</span>
               <BusyButton type="submit" busy={busy}>{`Simpan ${drafts.length} barang`}</BusyButton>
             </div>
           </fieldset>

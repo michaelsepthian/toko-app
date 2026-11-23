@@ -112,13 +112,11 @@ internal/service/transaction_cancel.go   # pembatalan dan pembalikan stok
 internal/service/stock.go        # aturan stok awal/penyesuaian
 internal/service/transaction_sale.go     # penyimpanan penjualan dan mutasi keluar
 internal/service/transaction_purchase.go # pembelian dan catatan pengeluaran
-internal/httpapi/router.go       # wiring route publik/terautentikasi saja
-internal/httpapi/transactions.go # endpoint transaksi dan pembatalan
-internal/httpapi/stock.go        # endpoint stok dan mutasi
-internal/httpapi/session.go      # profil sesi dan logout
-internal/httpapi/health.go       # liveness/readiness
-internal/httpapi/middleware.go   # CORS, timeout, request ID, logging, recovery
-internal/httpapi/                # endpoint fitur, DTO master, auth, JSON, error
+internal/httpapi/router.go       # perakitan dependency dan mux HTTP
+internal/httpapi/route/          # method, path, dan middleware per fitur
+internal/httpapi/handler/        # parsing request dan pemetaan DTO per fitur
+internal/httpapi/middleware/     # autentikasi, otorisasi, CORS, timeout, dan logging
+internal/httpapi/response/       # penulisan JSON dan pemetaan error HTTP
 internal/apperror/               # error bisnis yang boleh ditampilkan ke client
 test/unit/                      # unit test black-box untuk API publik
 test/integration/               # integrasi HTTP/service dengan PostgreSQL
@@ -133,11 +131,14 @@ SQL struktur di `../database/` tetap menjadi sumber skema. Backend **tidak memak
 AutoMigrate** dan tidak membuat skema saat server mulai. Tidak ada salinan DDL kedua
 agar model aplikasi dan SQL mudah dibandingkan.
 
-Alur layer: **HTTP → DTO request → command service → repository → PostgreSQL**,
-lalu **hasil service → mapper DTO response → HTTP**. Handler tidak mengirim model
-database secara langsung. Service tidak mengakses `Store.DB`, tidak menyusun SQL,
-dan tidak menerima objek GORM. `Store.Transaction` menyediakan repository yang
-terikat ke transaksi yang sama untuk menjaga atomicity dan urutan lock.
+Alur request **route → handler → service → repository → PostgreSQL**.
+Contoh pengguna dapat diikuti dari `httpapi/route/user.go` ke
+`httpapi/handler/user.go`, `service/user.go`, dan `repository/user.go` di bawah
+`internal/`.
+Handler memetakan request dan hasil service ke DTO. Respons JSON memakai envelope
+`data` atau `error`. Repository menangani SQL dan GORM, sedangkan service
+menentukan batas transaksi melalui `Store.Transaction`. Setiap repository yang
+diambil dari callback memakai transaksi database yang sama.
 
 Kontrak JSON lama tetap dipertahankan. Tag pada command idempotent dan snapshot
 laporan tidak diubah agar request pending dan laporan lama masih dapat digunakan.

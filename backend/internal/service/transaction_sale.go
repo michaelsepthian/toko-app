@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"toko/backend/internal/apperror"
 	"toko/backend/internal/model"
 	"toko/backend/internal/repository"
@@ -13,11 +14,11 @@ func createSale(tx *repository.Store, userID int64, header model.Header, in Tran
 	if in.TanggalPendapatan != nil {
 		record.TanggalPendapatan = model.ReportDate(*in.TanggalPendapatan)
 	}
-	if err := tx.CreateSale(&record); err != nil {
+	if err := tx.Sales().CreateSale(&record); err != nil {
 		return record, err
 	}
 	// GORM tidak otomatis memuat semua hasil BEFORE trigger; baca kembali.
-	if err := tx.ReloadSale(&record, false); err != nil {
+	if err := tx.Sales().ReloadSale(&record, false); err != nil {
 		return record, err
 	}
 	if in.JumlahDibayar.LessThan(record.TotalTagihan) {
@@ -38,7 +39,7 @@ func createSale(tx *repository.Store, userID int64, header model.Header, in Tran
 		})
 	}
 	// Satu INSERT untuk seluruh detail; GORM mengisi ID dari PostgreSQL RETURNING.
-	if err := tx.CreateSaleDetails(details); err != nil {
+	if err := tx.Sales().CreateSaleDetails(details); err != nil {
 		return record, err
 	}
 
@@ -53,14 +54,33 @@ func createSale(tx *repository.Store, userID int64, header model.Header, in Tran
 			Perubahan:         detail.Jumlah.Neg(),
 		})
 	}
-	if err := tx.CreateMovements(movements); err != nil {
+	if err := tx.Stock().CreateMovements(movements); err != nil {
 		return record, err
 	}
-	if err := tx.CompleteTransaction(model.Sale, record.ID); err != nil {
+	if err := tx.Transactions().CompleteTransaction(model.Sale, record.ID); err != nil {
 		return record, err
 	}
-	if err := tx.ReloadSale(&record, true); err != nil {
+	if err := tx.Sales().ReloadSale(&record, true); err != nil {
 		return record, err
 	}
 	return record, nil
+}
+
+func (s *TransactionService) ListSales(ctx context.Context, filter HistoryFilter) ([]model.Penjualan, error) {
+	return s.store.WithContext(ctx).Sales().ListSales(filter)
+}
+
+type SaleDetail struct {
+	Sale        model.Penjualan
+	CashierName string
+}
+
+func (s *TransactionService) SaleDetail(ctx context.Context, id int64) (SaleDetail, error) {
+	store := s.store.WithContext(ctx)
+	row, err := store.Sales().Sale(id)
+	if err != nil {
+		return SaleDetail{}, err
+	}
+	name, err := store.Users().CashierName(row.PenggunaID)
+	return SaleDetail{Sale: row, CashierName: name}, err
 }

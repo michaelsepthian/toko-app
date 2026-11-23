@@ -2,11 +2,14 @@ package repository
 
 import (
 	"encoding/json"
+	"gorm.io/gorm"
 	"time"
 
 	"github.com/shopspring/decimal"
 	"toko/backend/internal/model"
 )
+
+type DailySummaryRepository struct{ db *gorm.DB }
 
 type DailyRow struct {
 	RincianPembelian    json.RawMessage
@@ -20,9 +23,9 @@ type DailyRow struct {
 }
 
 // Satu statement menjamin semua komponen memakai snapshot baca yang sama.
-func (s *Store) DailyRows(start, end time.Time) ([]DailyRow, error) {
+func (s DailySummaryRepository) DailyRows(start, end time.Time) ([]DailyRow, error) {
 	var rows []DailyRow
-	err := s.DB.Raw(`WITH belanja AS (
+	err := s.db.Raw(`WITH belanja AS (
  SELECT p.total_pembayaran AS total,false AS belum_dirinci,p.updated_at,
  NULL::bigint AS catatan_id,p.id AS pembelian_id,p.nomor,m.nama AS metode,''::text AS catatan
  FROM public.pembelian p JOIN public.metode_pembayaran m ON m.id=p.metode_pembayaran_id
@@ -63,22 +66,24 @@ func (s *Store) DailyRows(start, end time.Time) ([]DailyRow, error) {
 	return rows, err
 }
 
-func (s *Store) DailySummaryByKey(key string) (model.RingkasanHarian, error) {
+func (s DailySummaryRepository) DailySummaryByKey(key string) (model.RingkasanHarian, error) {
 	var row model.RingkasanHarian
-	err := s.DB.Where("idempotency_key = ?", key).Take(&row).Error
+	err := s.db.Where("idempotency_key = ?", key).Take(&row).Error
 	return row, err
 }
 
-func (s *Store) CreateDailySummary(row *model.RingkasanHarian) error { return s.DB.Create(row).Error }
+func (s DailySummaryRepository) CreateDailySummary(row *model.RingkasanHarian) error {
+	return s.db.Create(row).Error
+}
 
-func (s *Store) DailySummary(id int64) (model.RingkasanHarian, error) {
+func (s DailySummaryRepository) DailySummary(id int64) (model.RingkasanHarian, error) {
 	var row model.RingkasanHarian
-	err := s.DB.First(&row, id).Error
+	err := s.db.First(&row, id).Error
 	return row, err
 }
 
-func (s *Store) ListDailySummaries(date string, limit, offset int) ([]model.RingkasanHarian, error) {
-	query := s.DB.Order("id DESC").Limit(limit).Offset(offset)
+func (s DailySummaryRepository) ListDailySummaries(date string, limit, offset int) ([]model.RingkasanHarian, error) {
+	query := s.db.Order("id DESC").Limit(limit).Offset(offset)
 	if date != "" {
 		query = query.Where("tanggal = ?", date)
 	}

@@ -13,9 +13,11 @@ export function catalogFixture(
   const exact = params.get('exact')
   const words = (params.get('q') ?? '').toLowerCase().split(/\s+/).filter(Boolean)
   const active = params.get('aktif') ?? 'true'
+  const sellableOnly = params.get('siap_jual') === 'true'
   items = items.filter(
     (product) =>
       (active === 'all' || product.aktif === (active === 'true')) &&
+      (!sellableOnly || product.harga_jual_terisi !== false) &&
       (!exact || product.barcode === exact || product.sku.toLowerCase() === exact.toLowerCase()) &&
       words.every((word) =>
         `${product.nama} ${product.sku} ${product.barcode ?? ''} Sembako`

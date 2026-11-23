@@ -42,11 +42,11 @@ func replayTransaction(tx *repository.Store, userID int64, purchase bool, in *Tr
 	var header model.Header
 	if purchase {
 		var record model.Pembelian
-		record, err = tx.PurchaseByKey(key)
+		record, err = tx.Purchases().PurchaseByKey(key)
 		row.purchase, header = record, record.Header
 	} else {
 		var record model.Penjualan
-		record, err = tx.SaleByKey(key)
+		record, err = tx.Sales().SaleByKey(key)
 		row.sale, header = record, record.Header
 	}
 	if repository.IsNotFound(err) {

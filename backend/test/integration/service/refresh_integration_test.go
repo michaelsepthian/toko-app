@@ -68,7 +68,7 @@ func TestJWTRefreshPostgres(t *testing.T) {
 	db := isolatedAuthDatabase(t)
 	ctx := context.Background()
 	store := &repository.Store{DB: db}
-	svc := &service.Service{Store: store, JWTKey: testutil.JWTKey}
+	svc := service.NewSessionService(store, testutil.JWTKey)
 	first, err := svc.RegisterInitialOwner(ctx, "refresh-owner", "password-test")
 	if err != nil {
 		t.Fatal(err)

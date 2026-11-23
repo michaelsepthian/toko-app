@@ -5,10 +5,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
-	"toko/backend/internal/model"
 )
 
 type Store struct{ DB *gorm.DB }
@@ -42,16 +39,34 @@ func (s *Store) Ready(ctx context.Context) error {
 	return pool.PingContext(ctx)
 }
 
-// Semua penulis stok harus mengunci produk lebih dahulu, dalam urutan ID yang sama.
-// Lock header/produk hidup sampai callback Transaction selesai (COMMIT/ROLLBACK).
-func LockProducts(tx *gorm.DB, ids []int64) ([]model.Produk, error) {
-	var products []model.Produk
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id IN ?", ids).Order("id").Find(&products).Error
-	return products, err
+func (s *Store) CashPurchaseNotes() CashPurchaseNoteRepository {
+	return CashPurchaseNoteRepository{db: s.DB}
 }
 
-func Stock(tx *gorm.DB, productID int64) (decimal.Decimal, error) {
-	var result struct{ Stok decimal.Decimal }
-	err := tx.Model(&model.MutasiStok{}).Select("COALESCE(SUM(perubahan), 0) AS stok").Where("produk_id = ?", productID).Scan(&result).Error
-	return result.Stok, err
-}
+func (s *Store) Catalog() CatalogRepository { return CatalogRepository{db: s.DB} }
+
+func (s *Store) DailySummaries() DailySummaryRepository { return DailySummaryRepository{db: s.DB} }
+
+func (s *Store) MasterData() MasterDataRepository { return MasterDataRepository{db: s.DB} }
+
+func (s *Store) Payments() PaymentRepository { return PaymentRepository{db: s.DB} }
+
+func (s *Store) Products() ProductRepository { return ProductRepository{db: s.DB} }
+
+func (s *Store) Purchases() PurchaseRepository { return PurchaseRepository{db: s.DB} }
+
+func (s *Store) Sales() SaleRepository { return SaleRepository{db: s.DB} }
+
+func (s *Store) Sessions() SessionRepository { return SessionRepository{db: s.DB} }
+
+func (s *Store) ShoppingPlans() ShoppingPlanRepository { return ShoppingPlanRepository{db: s.DB} }
+
+func (s *Store) Sources() SourceRepository { return SourceRepository{db: s.DB} }
+
+func (s *Store) Stock() StockRepository { return StockRepository{db: s.DB} }
+
+func (s *Store) Transactions() TransactionRepository { return TransactionRepository{db: s.DB} }
+
+func (s *Store) Units() UnitRepository { return UnitRepository{db: s.DB} }
+
+func (s *Store) Users() UserRepository { return UserRepository{db: s.DB} }

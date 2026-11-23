@@ -9,28 +9,28 @@ import (
 	"toko/backend/internal/repository"
 )
 
-func (s *Service) CancelSale(ctx context.Context, userID, id int64, reason string) error {
+func (s *TransactionService) CancelSale(ctx context.Context, userID, id int64, reason string) error {
 	return s.cancelTransaction(ctx, userID, id, model.Sale, reason)
 }
 
-func (s *Service) CancelPurchase(ctx context.Context, userID, id int64, reason string) error {
+func (s *TransactionService) CancelPurchase(ctx context.Context, userID, id int64, reason string) error {
 	return s.cancelTransaction(ctx, userID, id, model.Purchase, reason)
 }
 
 // Mutasi lama tidak dihapus; pembatalan mempertahankan riwayat dan membuat pembalik.
-func (s *Service) cancelTransaction(ctx context.Context, userID, id int64, kind model.TransactionKind, reason string) error {
+func (s *TransactionService) cancelTransaction(ctx context.Context, userID, id int64, kind model.TransactionKind, reason string) error {
 	if strings.TrimSpace(reason) == "" {
 		return apperror.Invalid("Alasan pembatalan wajib diisi")
 	}
-	return s.Store.Transaction(ctx, func(tx *repository.Store) error {
-		status, err := tx.LockTransactionStatus(kind, id)
+	return s.store.Transaction(ctx, func(tx *repository.Store) error {
+		status, err := tx.Transactions().LockTransactionStatus(kind, id)
 		if err != nil {
 			return err
 		}
 		if status != model.StatusCompleted {
 			return apperror.Conflict("Hanya transaksi selesai yang dapat dibatalkan")
 		}
-		movements, err := tx.TransactionMovements(kind, id)
+		movements, err := tx.Transactions().TransactionMovements(kind, id)
 		if err != nil {
 			return err
 		}
@@ -41,12 +41,12 @@ func (s *Service) cancelTransaction(ctx context.Context, userID, id int64, kind 
 		for _, movement := range movements {
 			ids = append(ids, movement.ProdukID)
 		}
-		if _, err := tx.LockProducts(ids); err != nil {
+		if _, err := tx.Products().LockProducts(ids); err != nil {
 			return err
 		}
 		for _, old := range movements {
 			if kind == model.Purchase {
-				stock, err := tx.Stock(old.ProdukID)
+				stock, err := tx.Stock().Stock(old.ProdukID)
 				if err != nil {
 					return err
 				}
@@ -63,15 +63,15 @@ func (s *Service) cancelTransaction(ctx context.Context, userID, id int64, kind 
 				Perubahan:         old.Perubahan.Neg(),
 				Catatan:           &reason,
 			}
-			if err := tx.CreateMovement(&movement); err != nil {
+			if err := tx.Stock().CreateMovement(&movement); err != nil {
 				return err
 			}
 		}
-		if err := tx.CancelTransaction(kind, id, userID); err != nil {
+		if err := tx.Transactions().CancelTransaction(kind, id, userID); err != nil {
 			return err
 		}
 		if kind == model.Purchase {
-			return tx.CancelPurchaseNotes(id, userID)
+			return tx.CashPurchaseNotes().CancelPurchaseNotes(id, userID)
 		}
 		return nil
 	})

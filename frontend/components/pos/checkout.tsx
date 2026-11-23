@@ -76,7 +76,7 @@ export function Checkout({
   const amountPaid = selected?.jenis === 'CASH' ? paid || '0' : preview.total.toFixed(2)
   const sufficient = validNumber(amountPaid, 2, true) && new Decimal(amountPaid).gte(preview.total)
   const catalogRef = useRef<HTMLDivElement>(null)
-  const catalog = useProductCatalog({ q: query }, active, catalogRef)
+  const catalog = useProductCatalog({ q: query, sellableOnly: !purchase }, active, catalogRef)
   const visibleProducts = catalog.products
   loading = loading || catalog.loading
   const stock = (id: number) => new Decimal(data.stocks.find((row) => row.id === id)?.stok || 0)
@@ -153,7 +153,7 @@ export function Checkout({
     searching.current = true
     setLookupPending(true)
     try {
-      const exact = await exactCatalogProduct(code)
+      const exact = await exactCatalogProduct(code, !purchase)
       if (!lookupAllowed.current) return
       if (exact) {
         add(exact)
@@ -176,7 +176,7 @@ export function Checkout({
     setLookupPending(true)
     try {
       if (query.trim()) {
-        const exact = await exactCatalogProduct(query)
+        const exact = await exactCatalogProduct(query, !purchase)
         if (!lookupAllowed.current) return
         if (exact) {
           add(exact)
@@ -187,7 +187,9 @@ export function Checkout({
           return
         }
       }
-      const products = await fetchProductPage(productQueryString({ q: query }))
+      const products = await fetchProductPage(
+        productQueryString({ q: query, sellableOnly: !purchase }),
+      )
       if (!lookupAllowed.current) return
       if (products.items.length === 1 && !products.has_next) add(products.items[0])
       else setError('Pilih produk dari hasil pencarian.')
@@ -662,15 +664,16 @@ export function Checkout({
                   Kembalian: <strong>{money(completed.kembalian ?? '0')}</strong>
                 </p>
               )}
-              <Button
-                className="w-full"
-                onClick={() => {
-                  setModal(false)
-                  setCompleted(null)
-                }}
-              >
-                Selesai
-              </Button>
+              <div className="ui-dialog-actions">
+                <Button
+                  onClick={() => {
+                    setModal(false)
+                    setCompleted(null)
+                  }}
+                >
+                  Selesai
+                </Button>
+              </div>
             </>
           ) : (
             <>
@@ -696,12 +699,11 @@ export function Checkout({
                 onChange={setReference}
                 disabled={locked}
               />
-              <div className="flex gap-3">
+              <div className="ui-dialog-actions">
                 <Button variant="outline" disabled={busy} onClick={() => setModal(false)}>
                   Tutup
                 </Button>
                 <BusyButton
-                  className="flex-1"
                   busy={busy}
                   disabled={locked || (!purchase && !sufficient)}
                   onClick={() => void save()}

@@ -1,14 +1,18 @@
 package repository
 
 import (
+	"gorm.io/gorm"
 	"strings"
 
 	"toko/backend/internal/model"
 )
 
+type CatalogRepository struct{ db *gorm.DB }
+
 type CatalogFilter struct {
 	Query, Sort, Active, Exact string
 	FavoritesFirst             bool
+	SellableOnly               bool
 	Limit                      int
 }
 
@@ -73,8 +77,11 @@ func productSeek(orders []productOrder) (string, []any) {
 	return "(" + strings.Join(clauses, " OR ") + ")", args
 }
 
-func (s *Store) CatalogProducts(o CatalogFilter, cursor *CatalogCursor) ([]CatalogProduct, error) {
-	query := s.DB.Table("public.produk AS p").Select("p.*, lower(p.nama) AS sort_name")
+func (s CatalogRepository) CatalogProducts(o CatalogFilter, cursor *CatalogCursor) ([]CatalogProduct, error) {
+	query := s.db.Table("public.produk AS p").Select("p.*, lower(p.nama) AS sort_name")
+	if o.SellableOnly {
+		query = query.Where("p.harga_jual_belum_diisi = false")
+	}
 	if o.Active != "all" {
 		query = query.Where("p.aktif = ?", o.Active == "true")
 	}

@@ -29,7 +29,7 @@ func TestCreateUserRejectsInvalidInputBeforeDatabase(t *testing.T) {
 			case "role":
 				in.Peran = "ADMIN"
 			}
-			if _, err := (&service.Service{}).CreateUser(context.Background(), in); err == nil {
+			if _, err := service.NewUserService(nil).CreateUser(context.Background(), in); err == nil {
 				t.Fatal("invalid input accepted")
 			}
 		})

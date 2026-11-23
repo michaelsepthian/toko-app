@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChevronRight, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
-import { ResponsivePanel } from '@/components/ui/responsive-panel'
+import { ResponsivePanel, useConfirmation } from '@/components/ui/responsive-panel'
 import { useContentMotion } from '@/lib/ui-interactions'
 import { api, message } from '@/lib/api'
 import type { Data, Transaction } from '@/lib/types'
@@ -28,6 +28,7 @@ export function History({
   refresh: () => Promise<void>
   print: (sale: Transaction) => Promise<void>
 }) {
+  const confirm = useConfirmation()
   const [purchase, setPurchase] = useState(false)
   const [summaryOpen, setSummaryOpen] = useState(false)
   const [rows, setRows] = useState<Transaction[]>([])
@@ -365,23 +366,25 @@ export function History({
                       )}
                     </dl>
                     {!purchase && selected.status === 'SELESAI' && (
-                      <BusyButton
-                        busy={actionBusy}
-                        busyLabel="Memproses…"
-                        onClick={async () => {
-                          setActionBusy(true)
-                          setDetailError('')
-                          try {
-                            await print(selected)
-                          } catch (err) {
-                            setDetailError(message(err))
-                          } finally {
-                            setActionBusy(false)
-                          }
-                        }}
-                      >
-                        Cetak Ulang Struk
-                      </BusyButton>
+                      <div className="ui-dialog-actions">
+                        <BusyButton
+                          busy={actionBusy}
+                          busyLabel="Memproses…"
+                          onClick={async () => {
+                            setActionBusy(true)
+                            setDetailError('')
+                            try {
+                              await print(selected)
+                            } catch (err) {
+                              setDetailError(message(err))
+                            } finally {
+                              setActionBusy(false)
+                            }
+                          }}
+                        >
+                          Cetak Ulang Struk
+                        </BusyButton>
+                      </div>
                     )}
                     {owner && selected.status === 'SELESAI' && (
                       <form
@@ -390,9 +393,12 @@ export function History({
                           event.preventDefault()
                           if (actionBusy) return
                           if (
-                            !window.confirm(
-                              `Batalkan ${selected.nomor}? Stok akan dibalik. Proses refund dilakukan terpisah.`,
-                            )
+                            !(await confirm({
+                              title: `Batalkan ${selected.nomor}?`,
+                              description:
+                                'Stok akan dikembalikan. Proses refund dilakukan terpisah.',
+                              action: 'Batalkan transaksi',
+                            }))
                           )
                             return
                           setActionBusy(true)

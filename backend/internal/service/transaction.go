@@ -9,29 +9,35 @@ import (
 	"toko/backend/internal/repository"
 )
 
+type TransactionService struct{ store *repository.Store }
+
+func NewTransactionService(store *repository.Store) *TransactionService {
+	return &TransactionService{store: store}
+}
+
 type transactionResult struct {
 	sale     model.Penjualan
 	purchase model.Pembelian
 }
 
-func (s *Service) CreateSale(ctx context.Context, userID int64, in TransactionInput) (model.Penjualan, error) {
+func (s *TransactionService) CreateSale(ctx context.Context, userID int64, in TransactionInput) (model.Penjualan, error) {
 	result, err := s.createTransaction(ctx, userID, model.Sale, in)
 	return result.sale, err
 }
 
-func (s *Service) CreatePurchase(ctx context.Context, userID int64, in TransactionInput) (model.Pembelian, error) {
+func (s *TransactionService) CreatePurchase(ctx context.Context, userID int64, in TransactionInput) (model.Pembelian, error) {
 	result, err := s.createTransaction(ctx, userID, model.Purchase, in)
 	return result.purchase, err
 }
 
-func (s *Service) createTransaction(ctx context.Context, userID int64, kind model.TransactionKind, in TransactionInput) (transactionResult, error) {
+func (s *TransactionService) createTransaction(ctx context.Context, userID int64, kind model.TransactionKind, in TransactionInput) (transactionResult, error) {
 	purchase := kind == model.Purchase
 	ids, err := in.validate(purchase)
 	if err != nil {
 		return transactionResult{}, err
 	}
 	var output transactionResult
-	err = s.Store.Transaction(ctx, func(tx *repository.Store) error {
+	err = s.store.Transaction(ctx, func(tx *repository.Store) error {
 		cached, found, hash, err := replayTransaction(tx, userID, purchase, &in)
 		if err != nil {
 			return err
@@ -42,7 +48,7 @@ func (s *Service) createTransaction(ctx context.Context, userID int64, kind mode
 		}
 		var cashNote *model.CatatanBelanja
 		if in.CatatanBelanjaID != nil {
-			note, err := tx.LockCashNote(*in.CatatanBelanjaID)
+			note, err := tx.CashPurchaseNotes().LockCashNote(*in.CatatanBelanjaID)
 			if err != nil {
 				return err
 			}
@@ -51,7 +57,7 @@ func (s *Service) createTransaction(ctx context.Context, userID int64, kind mode
 			}
 			cashNote = &note
 		}
-		products, err := tx.LockProducts(ids)
+		products, err := tx.Products().LockProducts(ids)
 		if err != nil {
 			return err
 		}
@@ -63,10 +69,13 @@ func (s *Service) createTransaction(ctx context.Context, userID int64, kind mode
 			if !product.Aktif {
 				return apperror.Invalid("Produk tidak aktif: " + product.Nama)
 			}
+			if !purchase && product.HargaJualBelumDiisi {
+				return apperror.Invalid("Harga jual belum diisi: " + product.Nama)
+			}
 			byID[product.ID] = product
 		}
 		// SHARE mencegah tarif master berubah saat header dibuat dan diselesaikan.
-		method, err := tx.PaymentForUpdate(in.MetodePembayaranID)
+		method, err := tx.Payments().PaymentForUpdate(in.MetodePembayaranID)
 		if err != nil {
 			return err
 		}
@@ -75,7 +84,7 @@ func (s *Service) createTransaction(ctx context.Context, userID int64, kind mode
 		}
 
 		if purchase && in.SumberPembelianID != nil {
-			source, err := tx.Source(*in.SumberPembelianID)
+			source, err := tx.Sources().Source(*in.SumberPembelianID)
 			if err != nil {
 				return err
 			}
@@ -123,3 +132,5 @@ func (s *Service) createTransaction(ctx context.Context, userID int64, kind mode
 	})
 	return output, err
 }
+
+type HistoryFilter = repository.HistoryFilter

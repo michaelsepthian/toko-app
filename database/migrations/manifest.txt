@@ -5,3 +5,4 @@
 20261110_rencana_belanja.sql
 20261110_katalog_produk.sql
 20261112_jwt_refresh.sql
+20261123_harga_produk.sql

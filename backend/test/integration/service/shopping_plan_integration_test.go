@@ -81,7 +81,8 @@ func TestShoppingPlanIntegration(t *testing.T) {
 	if err := db.Create(&product).Error; err != nil {
 		t.Fatal(err)
 	}
-	svc := &service.Service{JWTKey: testutil.JWTKey, Store: &repository.Store{DB: db}}
+	store := &repository.Store{DB: db}
+	svc := service.NewShoppingPlanService(store)
 	quantity := decimal.RequireFromString("2.5")
 	input := service.ShoppingBatchInput{IdempotencyKey: "11111111-1111-4111-8111-111111111111", Tanggal: "2026-11-10", SumberPembelianID: &sourceA.ID, Items: []service.ShoppingItemInput{
 		{ProdukID: &product.ID, NamaBarang: "Spoofed", Satuan: "Spoofed"},
@@ -164,7 +165,7 @@ func TestShoppingPlanIntegration(t *testing.T) {
 	}
 	// HTTP endpoints run through real local-session authentication.
 	access := testutil.AccessToken(t, db, cashier.ID)
-	handler := httpapi.New(config.Config{JWTKey: testutil.JWTKey, CORSOrigin: "http://localhost:3000"}, svc.Store)
+	handler := httpapi.New(config.Config{JWTKey: testutil.JWTKey, CORSOrigin: "http://localhost:3000"}, store)
 	get := func(path string) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest("GET", "/api/v1/"+path, nil)

@@ -13,15 +13,26 @@ import (
 	"toko/backend/internal/repository"
 )
 
+type CatalogService struct{ store *repository.Store }
+
+func NewCatalogService(store *repository.Store) *CatalogService {
+	return &CatalogService{store: store}
+}
+
 type ProductCatalogOptions struct {
 	Query, Sort, Active, Exact, Cursor string
 	FavoritesFirst                     bool
+	SellableOnly                       bool
 	Limit                              int
 	Refresh                            bool
 }
 
 func (o ProductCatalogOptions) Signature() string {
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%q|%q|%q|%q|%t|%d", o.Query, o.Sort, o.Active, o.Exact, o.FavoritesFirst, o.Limit))))
+	key := fmt.Sprintf("%q|%q|%q|%q|%t|%d", o.Query, o.Sort, o.Active, o.Exact, o.FavoritesFirst, o.Limit)
+	if o.SellableOnly {
+		key += "|siap_jual"
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(key)))
 }
 
 type ProductPage struct {
@@ -42,7 +53,7 @@ type productCursor struct {
 	Popularity int64  `json:"t"`
 }
 
-func (s *Service) ProductPage(ctx context.Context, o ProductCatalogOptions, version string) (ProductPage, error) {
+func (s *CatalogService) ProductPage(ctx context.Context, o ProductCatalogOptions, version string) (ProductPage, error) {
 	page := ProductPage{Items: []model.Produk{}, Version: version}
 	var cursor *repository.CatalogCursor
 	if o.Cursor != "" {
@@ -59,8 +70,8 @@ func (s *Service) ProductPage(ctx context.Context, o ProductCatalogOptions, vers
 		}
 		cursor = &repository.CatalogCursor{ID: decoded.ID, Name: decoded.Name, Price: decoded.Price, Favorite: decoded.Favorite, Popularity: decoded.Popularity}
 	}
-	rows, err := s.Store.WithContext(ctx).CatalogProducts(repository.CatalogFilter{
-		Query: o.Query, Sort: o.Sort, Active: o.Active, Exact: o.Exact, FavoritesFirst: o.FavoritesFirst, Limit: o.Limit,
+	rows, err := s.store.WithContext(ctx).Catalog().CatalogProducts(repository.CatalogFilter{
+		Query: o.Query, Sort: o.Sort, Active: o.Active, Exact: o.Exact, FavoritesFirst: o.FavoritesFirst, Limit: o.Limit, SellableOnly: o.SellableOnly,
 	}, cursor)
 	if err != nil {
 		return page, err
@@ -79,4 +90,23 @@ func (s *Service) ProductPage(ctx context.Context, o ProductCatalogOptions, vers
 		page.NextCursor = &next
 	}
 	return page, nil
+}
+
+type ProductPopularity = repository.ProductPopularity
+
+func (s *CatalogService) ProductPopularity(ctx context.Context) ([]ProductPopularity, error) {
+	return s.store.WithContext(ctx).Products().ProductPopularity()
+}
+
+type MasterData = repository.MasterData
+
+func (s *CatalogService) MasterData(ctx context.Context) (MasterData, error) {
+	return s.store.MasterData().MasterData(ctx)
+}
+
+func (s *CatalogService) SetProductFavorite(ctx context.Context, id, userID int64, favorite *bool) (model.Produk, error) {
+	if favorite == nil {
+		return model.Produk{}, apperror.Invalid("is_favorit wajib diisi true atau false")
+	}
+	return s.store.WithContext(ctx).Products().SetProductFavorite(id, userID, *favorite)
 }

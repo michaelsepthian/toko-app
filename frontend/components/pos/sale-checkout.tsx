@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { ResponsivePanel } from '@/components/ui/responsive-panel'
+import { ResponsivePanel, useConfirmation } from '@/components/ui/responsive-panel'
 import { useContentMotion } from '@/lib/ui-interactions'
 import { api, message } from '@/lib/api'
 import { groupedCash, isBarcodeQuery, isSearchCharacter } from '@/lib/keyboard'
@@ -68,6 +68,7 @@ export function SaleCheckout({
   onSaved,
   onReprint,
 }: Props) {
+  const confirm = useConfirmation()
   const workspaceRef = useRef<HTMLDivElement>(null)
   useMobileSaleScroll(workspaceRef, active)
   const drafts = useSaleDrafts(user.id)
@@ -87,7 +88,7 @@ export function SaleCheckout({
   })
   const [orderReady, setOrderReady] = useState(false)
   const catalog = useProductCatalog(
-    { q: query, sort: order.sort, favoritesFirst: order.favoritesFirst },
+    { q: query, sort: order.sort, favoritesFirst: order.favoritesFirst, sellableOnly: true },
     active && orderReady,
   )
   const filtered = catalog.products
@@ -213,7 +214,7 @@ export function SaleCheckout({
     setCompleted(null)
     focusSearch()
   }
-  function closeDraft(slot: SaleSlot) {
+  async function closeDraft(slot: SaleSlot) {
     if (slot === 0 || savingRef.current || switchingLocked) return
     const target = drafts.drafts[slot]
     if (!target) return
@@ -225,7 +226,11 @@ export function SaleCheckout({
     }
     if (
       target.cart.length &&
-      !window.confirm(`Tutup Transaksi ${slot + 1}? Daftar belanjanya akan dihapus.`)
+      !(await confirm({
+        title: `Tutup Transaksi ${slot + 1}?`,
+        description: 'Daftar belanja transaksi ini akan dihapus.',
+        action: 'Tutup transaksi',
+      }))
     )
       return
     if (!checkout.discard(target.id)) return
@@ -258,7 +263,14 @@ export function SaleCheckout({
   useEffect(() => {
     if (!active) return
     function shortcuts(event: KeyboardEvent) {
-      if (!event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+      if (
+        !event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.isComposing ||
+        (event.target instanceof Element && event.target.closest('.confirmation-panel'))
+      )
+        return
       const digit = event.code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1] ?? event.key
       if (!/^[1-9]$/.test(digit)) return
       event.preventDefault()
@@ -319,11 +331,14 @@ export function SaleCheckout({
     if (quantity.lte(0)) remove(id)
     else update(id, { quantity: quantity.toString() })
   }
-  function clearCart() {
+  async function clearCart() {
     if (locked || modal || searchBusy.current) return
     if (
       cartRef.current.length &&
-      !window.confirm(`Kosongkan daftar belanja Transaksi ${drafts.active + 1}?`)
+      !(await confirm({
+        title: `Kosongkan daftar belanja Transaksi ${drafts.active + 1}?`,
+        action: 'Kosongkan daftar',
+      }))
     )
       return
     commitCart([])
@@ -370,7 +385,7 @@ export function SaleCheckout({
     const allowed = () => lookupContext.current.allowed && lookupContext.current.draft === draft
     try {
       if (query.trim()) {
-        const exact = await exactCatalogProduct(query)
+        const exact = await exactCatalogProduct(query, true)
         if (!allowed()) return
         if (exact) {
           add(exact)
@@ -390,6 +405,7 @@ export function SaleCheckout({
                 q: query,
                 sort: order.sort,
                 favoritesFirst: order.favoritesFirst,
+                sellableOnly: true,
               }),
             )
           ).items
@@ -453,6 +469,7 @@ export function SaleCheckout({
     function keyboard(event: KeyboardEvent) {
       if (
         event.defaultPrevented ||
+        (event.target instanceof Element && event.target.closest('.confirmation-panel')) ||
         event.isComposing ||
         event.ctrlKey ||
         event.metaKey ||

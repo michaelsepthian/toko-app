@@ -15,12 +15,13 @@ type sessionRepository interface {
 	UserBySession(context.Context, string, int64) (model.Pengguna, error)
 }
 type SessionService struct {
+	store      *repository.Store
 	repository sessionRepository
 	key        []byte
 }
 
-func NewSessionService(store sessionRepository, key []byte) *SessionService {
-	return &SessionService{repository: store, key: key}
+func NewSessionService(store *repository.Store, key []byte) *SessionService {
+	return &SessionService{store: store, repository: store.Sessions(), key: key}
 }
 func invalidSession() error {
 	return &apperror.Error{Status: 401, Code: "SESSION_INVALID", Message: "Sesi berakhir. Silakan masuk kembali"}
@@ -40,20 +41,20 @@ func (s *SessionService) AuthenticateSession(ctx context.Context, access string)
 	}
 	return user, err
 }
-func (s *Service) Refresh(ctx context.Context, raw string) (LoginResult, error) {
+func (s *SessionService) Refresh(ctx context.Context, raw string) (LoginResult, error) {
 	var output LoginResult
 	rejected := false
-	err := s.Store.Transaction(ctx, func(tx *repository.Store) error {
-		row, err := tx.RefreshToken(SessionHash(raw))
+	err := s.store.Transaction(ctx, func(tx *repository.Store) error {
+		row, err := tx.Sessions().RefreshToken(SessionHash(raw))
 		if err != nil {
 			return err
 		}
-		session, err := tx.LockSession(row.SesiID)
+		session, err := tx.Sessions().LockSession(row.SesiID)
 		if err != nil {
 			return err
 		}
 		// Re-read under the session lock: concurrent rotation/logout uses the same lock.
-		row, err = tx.RefreshToken(SessionHash(raw))
+		row, err = tx.Sessions().RefreshToken(SessionHash(raw))
 		if err != nil {
 			return err
 		}
@@ -63,17 +64,17 @@ func (s *Service) Refresh(ctx context.Context, raw string) (LoginResult, error) 
 		}
 		if row.UsedAt != nil {
 			rejected = true
-			return tx.RevokeSession(session.ID)
+			return tx.Sessions().RevokeSession(session.ID)
 		}
-		user, err := tx.UserBySession(ctx, session.ID, session.PenggunaID)
+		user, err := tx.Sessions().UserBySession(ctx, session.ID, session.PenggunaID)
 		if err != nil {
 			return err
 		}
 		now := time.Now().UTC()
-		if err := tx.ConsumeRefreshToken(row.TokenHash, now); err != nil {
+		if err := tx.Sessions().ConsumeRefreshToken(row.TokenHash, now); err != nil {
 			return err
 		}
-		output, err = issueSessionTokens(tx, user, session, s.JWTKey, now)
+		output, err = issueSessionTokens(tx, user, session, s.key, now)
 		return err
 	})
 	if rejected || repository.IsNotFound(err) {
@@ -81,20 +82,20 @@ func (s *Service) Refresh(ctx context.Context, raw string) (LoginResult, error) 
 	}
 	return output, err
 }
-func (s *Service) Logout(ctx context.Context, raw string) error {
-	return s.Store.Transaction(ctx, func(tx *repository.Store) error {
-		row, err := tx.RefreshToken(SessionHash(raw))
+func (s *SessionService) Logout(ctx context.Context, raw string) error {
+	return s.store.Transaction(ctx, func(tx *repository.Store) error {
+		row, err := tx.Sessions().RefreshToken(SessionHash(raw))
 		if repository.IsNotFound(err) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if _, err = tx.LockSession(row.SesiID); repository.IsNotFound(err) {
+		if _, err = tx.Sessions().LockSession(row.SesiID); repository.IsNotFound(err) {
 			return nil
 		} else if err != nil {
 			return err
 		}
-		return tx.RevokeSession(row.SesiID)
+		return tx.Sessions().RevokeSession(row.SesiID)
 	})
 }

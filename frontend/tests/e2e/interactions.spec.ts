@@ -154,7 +154,7 @@ test('panel mempertahankan isian saat error dan konfirmasi tutup, mendukung redu
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const api = await setup(page)
   await page.getByRole('button', { name: 'Tambah Tempat Beli / Sales', exact: true }).click()
-  const panel = page.getByRole('dialog')
+  const panel = page.getByRole('dialog', { name: 'Tambah Tempat Beli / Sales' })
   expect(await panel.evaluate((node) => getComputedStyle(node).animationName)).toBe('none')
   await panel.getByLabel('Nama tempat beli / sales', { exact: true }).fill('Draft Supplier')
   api.failNext()
@@ -163,14 +163,86 @@ test('panel mempertahankan isian saat error dan konfirmasi tutup, mendukung redu
   await expect(panel.getByLabel('Nama tempat beli / sales', { exact: true })).toHaveValue(
     'Draft Supplier',
   )
-  page.once('dialog', (dialog) => dialog.dismiss())
+  const confirmation = page.getByRole('dialog', { name: 'Tutup panel?' })
   await page.keyboard.press('Escape')
+  await expect(confirmation.locator('.ui-dialog-actions')).toHaveCSS('justify-content', 'flex-end')
+  await expect(confirmation.getByRole('button', { name: 'Batal', exact: true })).toBeFocused()
+  await confirmation.getByRole('button', { name: 'Batal', exact: true }).click()
+  await expect(confirmation).toHaveCount(0)
   await expect(panel).toBeVisible()
-  page.once('dialog', (dialog) => dialog.accept())
   await page.keyboard.press('Escape')
+  await confirmation.getByRole('button', { name: 'Buang isian' }).click()
   await expect(panel).toHaveCount(0)
   expect(await page.evaluate(() => document.body.style.overflow)).not.toBe('hidden')
 })
+
+for (const width of [390, 1440]) {
+  test(`tab utama tetap dapat digunakan saat halaman digulir ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await setup(page)
+    const nav = page.getByRole('navigation', { name: 'Menu utama' })
+    const bar = nav.locator('.pos-primary-nav')
+    const brand = page.locator('.pos-brand')
+    const controls = nav.locator('.pos-operating-session')
+    const tabs = ['Produk', 'Riwayat', 'Rencana Belanja', 'Penjualan']
+    const originalLeft = (await bar.boundingBox())!.x
+    // Give the fixture enough content to scroll even when the lists are empty.
+    await page.locator('.pos-view-content').evaluate((node) => {
+      node.style.minHeight = '1600px'
+    })
+    for (const title of tabs.slice(0, -1)) {
+      await nav.getByRole('button', { name: title, exact: true }).click()
+      await page.evaluate(() => scrollTo(0, 500))
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
+      await expect(bar).toHaveCSS('position', 'fixed')
+      await expect(bar).toHaveCSS('top', '8px')
+      await expect(brand).not.toBeInViewport()
+      await expect(controls).not.toBeInViewport()
+      if (width < 1024) {
+        await expect(bar).toHaveCSS('animation-name', 'none')
+        expect((await bar.boundingBox())!.x).toBeCloseTo(originalLeft)
+      } else {
+        await expect(bar).toHaveCSS('animation-name', 'pos-center-navigation')
+        await expect
+          .poll(async () => {
+            const bounds = (await bar.boundingBox())!
+            return Math.abs(bounds.x + bounds.width / 2 - width / 2)
+          })
+          .toBeLessThan(1)
+      }
+      await expect(nav.getByRole('button', { name: title, exact: true })).toHaveAttribute(
+        'aria-current',
+        'page',
+      )
+      for (const tab of tabs) {
+        const button = nav.getByRole('button', { name: tab, exact: true })
+        await expect(button).toBeInViewport({ ratio: 1 })
+        await button.click({ trial: true })
+      }
+    }
+    if (width >= 1024) {
+      const wide = (await bar.boundingBox())!.width
+      await page.setViewportSize({ width: 1100, height: 700 })
+      await expect.poll(async () => (await bar.boundingBox())!.width).toBeLessThan(wide)
+      await expect
+        .poll(async () => {
+          const bounds = (await bar.boundingBox())!
+          return Math.abs(bounds.x + bounds.width / 2 - 550)
+        })
+        .toBeLessThan(1)
+    }
+    await page.evaluate(() => scrollTo(0, 0))
+    await expect(bar).toHaveCSS('position', 'static')
+    await expect(brand).toBeInViewport()
+    await page.evaluate(() => scrollTo(0, 500))
+    await expect(bar).toHaveCSS('position', 'fixed')
+    await nav.getByRole('button', { name: 'Penjualan', exact: true }).click()
+    await expect(nav.getByRole('button', { name: 'Penjualan', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+}
 
 for (const width of [390, 1440]) {
   test(`pengaturan perangkat diedit melalui panel dan tersimpan lokal ${width}px`, async ({

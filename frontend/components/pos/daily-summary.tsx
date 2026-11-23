@@ -732,10 +732,12 @@ export function DailySummary({ storeName, userID }: { storeName: string; userID:
               sandbox=""
               srcDoc={email.html}
             />
-            <Button className="mt-4" onClick={downloadEmail}>
-              <Download />
-              Unduh HTML email
-            </Button>
+            <div className="ui-dialog-actions">
+              <Button onClick={downloadEmail}>
+                <Download />
+                Unduh HTML email
+              </Button>
+            </div>
           </>
         )}
       </ResponsivePanel>

@@ -5,7 +5,11 @@ import type { LoginResult, SetupStatus, User } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { ErrorBox, Field } from './common'
 
-export function AuthGate({ children }: { children: (user: User) => ReactNode }) {
+export function AuthGate({
+  children,
+}: {
+  children: (user: User, onProfileUpdated: (profile: User) => void) => ReactNode
+}) {
   const [user, setUser] = useState<User | null>(null)
   const [setup, setSetup] = useState<SetupStatus | null>(null)
   const [register, setRegister] = useState(false)
@@ -82,7 +86,14 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
         Menghubungkan akun kasir…
       </main>
     )
-  if (user) return <>{children(user)}</>
+  if (user)
+    return (
+      <>
+        {children(user, (profile) =>
+          setUser((current) => (current?.id === profile.id ? profile : current)),
+        )}
+      </>
+    )
   if (recoveryError)
     return (
       <main className="mx-auto max-w-xl p-8">

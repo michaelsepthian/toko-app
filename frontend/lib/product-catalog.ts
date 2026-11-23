@@ -8,15 +8,18 @@ export type ProductQuery = {
   sort?: ProductSort
   aktif?: 'true' | 'false' | 'all'
   favoritesFirst?: boolean
+  sellableOnly?: boolean
 }
 export function productQueryString(query: ProductQuery) {
-  return new URLSearchParams({
+  const params = new URLSearchParams({
     q: query.q?.trim().replace(/\s+/g, ' ') ?? '',
     sort: query.sort ?? 'name-asc',
     aktif: query.aktif ?? 'true',
     favorites_first: String(Boolean(query.favoritesFirst)),
     limit: '50',
-  }).toString()
+  })
+  if (query.sellableOnly) params.set('siap_jual', 'true')
+  return params.toString()
 }
 export function fetchProductPage(
   query: string,
@@ -39,10 +42,13 @@ export function fetchProductPage(
   if (!session || refresh) return load()
   return productPageCache.get(`${session.access_token}:${path}`, load)
 }
-export async function exactCatalogProduct(code: string): Promise<Product | undefined> {
-  const page = await api<ProductPage>(
-    `/katalog/produk?${new URLSearchParams({ exact: code.trim(), aktif: 'true', limit: '2' })}`,
-  )
+export async function exactCatalogProduct(
+  code: string,
+  sellableOnly = false,
+): Promise<Product | undefined> {
+  const params = new URLSearchParams({ exact: code.trim(), aktif: 'true', limit: '2' })
+  if (sellableOnly) params.set('siap_jual', 'true')
+  const page = await api<ProductPage>(`/katalog/produk?${params}`)
   return (
     page.items.find((product) => product.barcode === code.trim()) ??
     page.items.find((product) => product.sku.toLowerCase() === code.trim().toLowerCase())

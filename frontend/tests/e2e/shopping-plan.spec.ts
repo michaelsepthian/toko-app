@@ -272,8 +272,11 @@ test('retry simpan mempertahankan identitas dan isian tidak hilang saat tutup pa
   await page.getByRole('button', { name: 'Tambah belanjaan', exact: true }).click()
   await select(page, 'Barang baris 1', 'Lainnya — tulis barang baru')
   await page.getByLabel('Nama barang lainnya baris 1').fill('Barang retry')
-  page.once('dialog', (dialog) => dialog.dismiss())
   await page.getByRole('button', { name: 'Tutup Tambah belanjaan', exact: true }).click()
+  await page
+    .getByRole('dialog', { name: 'Tutup panel?' })
+    .getByRole('button', { name: 'Batal' })
+    .click()
   await expect(page.getByLabel('Nama barang lainnya baris 1')).toHaveValue('Barang retry')
   await page.getByRole('button', { name: 'Simpan 1 barang', exact: true }).click()
   await expect(page.locator('.shopping-plan-page').getByRole('alert')).toBeVisible()
@@ -345,8 +348,8 @@ test('jumlah nol ditolak dan kegagalan checklist mengembalikan status sebelumnya
   await page.getByRole('button', { name: 'Simpan 1 barang', exact: true }).click()
   await expect(page.locator('.shopping-plan-page').getByRole('alert')).toContainText('lebih dari 0')
   expect(calls.filter((call) => call.path === '/rencana-belanja')).toHaveLength(0)
-  page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Tutup Tambah belanjaan', exact: true }).click()
+  await page.getByRole('button', { name: 'Buang isian' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.route('http://api.test/api/v1/rencana-belanja/1/checklist', async (route) => {
     if (route.request().method() === 'OPTIONS') {

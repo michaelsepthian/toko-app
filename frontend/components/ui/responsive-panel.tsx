@@ -1,6 +1,15 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { X } from 'lucide-react'
 import { Button } from './button'
 import { clearActionHash } from '@/lib/ui-interactions'
@@ -48,9 +57,18 @@ export function ResponsivePanel({
   const baseline = useRef('')
   const changed = useRef(false)
   const pointerStartedOutside = useRef(false)
-  const requestClose = () => {
+  const confirm = useConfirmation()
+  const requestClose = async () => {
     if (busy) return
-    if ((dirty ?? changed.current) && !window.confirm('Tutup panel? Isian belum disimpan.')) return
+    if (
+      (dirty ?? changed.current) &&
+      !(await confirm({
+        title: 'Tutup panel?',
+        description: 'Isian yang belum disimpan akan dibuang.',
+        action: 'Buang isian',
+      }))
+    )
+      return
     clearActionHash()
     onClose()
   }
@@ -122,13 +140,14 @@ export function ResponsivePanel({
       aria-busy={busy}
       onCancel={(event) => {
         event.preventDefault()
-        requestClose()
+        void requestClose()
       }}
       onPointerDown={(event) => {
         pointerStartedOutside.current = event.target === event.currentTarget
       }}
       onClick={(event) => {
-        if (pointerStartedOutside.current && event.target === event.currentTarget) requestClose()
+        if (pointerStartedOutside.current && event.target === event.currentTarget)
+          void requestClose()
         pointerStartedOutside.current = false
       }}
       onChangeCapture={() => {
@@ -155,5 +174,71 @@ export function ResponsivePanel({
         <div className="responsive-panel-body">{children}</div>
       </div>
     </dialog>
+  )
+}
+
+type Confirmation = { title: string; description?: string; action: string }
+type ConfirmationRequest = Confirmation & { resolve: (approved: boolean) => void }
+const ConfirmationContext = createContext<((options: Confirmation) => Promise<boolean>) | null>(
+  null,
+)
+
+export function useConfirmation() {
+  const confirm = useContext(ConfirmationContext)
+  if (!confirm) throw new Error('ConfirmationProvider is required')
+  return confirm
+}
+
+export function ConfirmationProvider({ children }: { children: ReactNode }) {
+  const pending = useRef<ConfirmationRequest | null>(null)
+  const answer = useRef<boolean | null>(null)
+  const [request, setRequest] = useState<ConfirmationRequest | null>(null)
+
+  const confirm = useCallback((options: Confirmation) => {
+    if (pending.current) return Promise.resolve(false)
+    return new Promise<boolean>((resolve) => {
+      const next = { ...options, resolve }
+      pending.current = next
+      setRequest(next)
+    })
+  }, [])
+
+  function finish(approved: boolean) {
+    answer.current = approved
+    setRequest(null)
+  }
+
+  useEffect(() => {
+    // Let the modal release focus before the confirmed action runs.
+    if (request || answer.current === null) return
+    pending.current?.resolve(answer.current)
+    pending.current = null
+    answer.current = null
+  }, [request])
+
+  return (
+    <ConfirmationContext.Provider value={confirm}>
+      {children}
+      {request && (
+        <ResponsivePanel
+          open
+          dirty={false}
+          title={request.title}
+          closeLabel="Tutup konfirmasi"
+          className="confirmation-panel"
+          onClose={() => finish(false)}
+        >
+          {request.description && <p>{request.description}</p>}
+          <div className="ui-dialog-actions">
+            <Button type="button" variant="outline" data-autofocus onClick={() => finish(false)}>
+              Batal
+            </Button>
+            <Button type="button" variant="destructive" onClick={() => finish(true)}>
+              {request.action}
+            </Button>
+          </div>
+        </ResponsivePanel>
+      )}
+    </ConfirmationContext.Provider>
   )
 }

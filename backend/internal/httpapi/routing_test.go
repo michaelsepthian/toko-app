@@ -1,10 +1,12 @@
 package httpapi
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"toko/backend/internal/httpapi/handler"
+	"toko/backend/internal/httpapi/middleware"
+	"toko/backend/internal/httpapi/route"
 
 	"toko/backend/internal/config"
 	"toko/backend/internal/model"
@@ -47,10 +49,10 @@ func TestRouterKeepsHealthPublicAndBusinessRoutesAuthenticated(t *testing.T) {
 
 func TestTransactionAndStockOwnerRoutesRejectCashierBeforeDatabase(t *testing.T) {
 	mux := http.NewServeMux()
-	svc := &service.Service{Store: &repository.Store{}}
-	registerTransactions(mux, svc, false)
-	registerTransactions(mux, svc, true)
-	registerStock(mux, svc)
+	svc := service.NewTransactionService(nil)
+	route.Sale(mux, &handler.Sale{Service: svc})
+	route.Purchase(mux, &handler.Purchase{Service: svc})
+	route.Stock(mux, &handler.Stock{Service: service.NewStockService(nil)})
 	tests := []struct {
 		method string
 		path   string
@@ -66,7 +68,7 @@ func TestTransactionAndStockOwnerRoutesRejectCashierBeforeDatabase(t *testing.T)
 	for _, tt := range tests {
 		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
 			req := httptest.NewRequest(tt.method, tt.path, nil)
-			req = req.WithContext(context.WithValue(req.Context(), userKey{}, model.Pengguna{Peran: "KASIR"}))
+			req = middleware.WithUser(req, model.Pengguna{Peran: "KASIR"})
 			res := httptest.NewRecorder()
 			mux.ServeHTTP(res, req)
 			if res.Code != http.StatusForbidden {

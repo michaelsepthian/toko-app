@@ -150,6 +150,16 @@
 .responsive-panel-body fieldset {
   min-width: 0;
 }
+.ui-dialog-actions,
+.responsive-panel-body .ui-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.ui-dialog-actions {
+  margin-top: 1rem;
+}
 .responsive-panel-body .shopping-form-footer,
 .responsive-panel-body .shopping-dialog-footer,
 .responsive-panel-body .ui-form-actions {
@@ -159,9 +169,16 @@
   padding-block: 12px;
   z-index: 2;
 }
-.responsive-panel-body form > fieldset > button[type='submit'],
-.responsive-panel-body form > button[type='submit'] {
+.responsive-panel-body :is(form, form > fieldset) > button[type='submit'] {
+  display: flex;
+  margin-inline-start: auto;
   min-height: 48px;
+}
+.responsive-panel-body :is(form, form > fieldset, .ui-form-actions, .ui-dialog-actions) > button,
+.responsive-panel-body .shopping-dialog-footer > button {
+  width: fit-content;
+  max-width: 100%;
+  white-space: normal;
 }
 .responsive-panel-handle {
   display: none;
@@ -278,9 +295,6 @@
   }
   .responsive-panel-body .shopping-form-footer {
     flex-wrap: wrap;
-  }
-  .responsive-panel-body .shopping-form-footer button[type='submit'] {
-    width: 100%;
   }
 }
 @media (max-width: 1023px) {

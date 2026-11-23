@@ -5,289 +5,24 @@ import { ProductSelect } from './product-select'
 import { ProductLoading } from './product-loading'
 import { SearchSelect } from './search-select'
 import { UsersMaster } from './users-master'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
 import { ResponsivePanel } from '@/components/ui/responsive-panel'
 import { api, message } from '@/lib/api'
 import { useNotice } from '@/lib/use-notice'
-import type { Data, Payment, Product, Source } from '@/lib/types'
+import type { Data, Payment, Source, User } from '@/lib/types'
 import { money, validNumber } from '@/lib/pos'
 import { ErrorBox, Field, inputClass, Panel, RupiahField } from './common'
 
 type Props = { data: Data; refresh: () => Promise<void> }
-export function Products({
+export function Masters({
   data,
   refresh,
-  owner,
-  loading = false,
-}: Props & { owner: boolean; loading?: boolean }) {
-  const [editorOpen, setEditorOpen] = useState(false)
-  const searchBarRef = useRef<HTMLDivElement>(null)
-  const empty = {
-    nama: '',
-    sku: '',
-    barcode: '',
-    harga_jual: '',
-    stok_minimum: '0',
-    kategori_id: '',
-    satuan_id: '',
-    aktif: true,
-    is_favorit: false,
-  }
-  const [form, setForm] = useState(empty)
-  const [editing, setEditing] = useState<number | null>(null)
-  const [query, setQuery] = useState('')
-  const catalog = useProductCatalog({ q: query, aktif: 'all', sort: 'newest' })
-  const visibleProducts = catalog.products
-  loading = loading || catalog.loading
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useNotice()
-  function edit(p: Product) {
-    setError('')
-    setEditorOpen(true)
-    setEditing(p.id)
-    setForm({
-      nama: p.nama,
-      sku: p.sku,
-      barcode: p.barcode ?? '',
-      harga_jual: p.harga_jual.replace(/\.0+$/, ''),
-      stok_minimum: p.stok_minimum,
-      kategori_id: String(p.kategori_id),
-      satuan_id: String(p.satuan_id),
-      aktif: p.aktif,
-      is_favorit: Boolean(p.is_favorit),
-    })
-  }
-  return (
-    <div className="products-page mx-auto max-w-6xl p-5">
-      {owner && (
-        <ResponsivePanel
-          open={editorOpen}
-          busy={busy}
-          closeLabel="Tutup form produk"
-          onClose={() => setEditorOpen(false)}
-          title={editing ? 'Edit Produk' : 'Tambah Produk'}
-        >
-          <div>
-            <p className="mb-4 text-sm text-muted-foreground">
-              Tambahkan kategori dan satuan dari menu Data Master.
-            </p>
-            <ErrorBox>{error}</ErrorBox>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault()
-                if (busy) return
-                setBusy(true)
-                setError('')
-                setNotice('')
-                try {
-                  if (
-                    !validNumber(form.harga_jual, 2, true) ||
-                    !validNumber(form.stok_minimum, 3, true)
-                  )
-                    throw new Error('Harga atau stok minimum tidak valid.')
-                  await api(`/produk${editing ? `/${editing}` : ''}`, editing ? 'PUT' : 'POST', {
-                    ...form,
-                    barcode: form.barcode || null,
-                    kategori_id: Number(form.kategori_id),
-                    satuan_id: Number(form.satuan_id),
-                  })
-                  await refresh()
-                  setEditorOpen(false)
-                  setNotice('Produk tersimpan. Catat stok melalui menu Pembelian.')
-                } catch (err) {
-                  setError(message(err))
-                } finally {
-                  setBusy(false)
-                }
-              }}
-            >
-              <fieldset disabled={busy} className="space-y-3">
-                <Field
-                  label="Nama produk"
-                  value={form.nama}
-                  onChange={(nama) => setForm({ ...form, nama })}
-                  required
-                />
-                <Field
-                  label="SKU"
-                  value={form.sku}
-                  onChange={(sku) => setForm({ ...form, sku })}
-                  required
-                />
-                <Field
-                  label="Barcode (opsional)"
-                  value={form.barcode}
-                  onChange={(barcode) => setForm({ ...form, barcode })}
-                />
-                <RupiahField
-                  label="Harga jual"
-                  value={form.harga_jual}
-                  onChange={(harga_jual) => setForm({ ...form, harga_jual })}
-                  required
-                />
-                <div className="block text-sm font-semibold">
-                  <span>Kategori</span>
-                  <SearchSelect
-                    className={inputClass}
-                    required
-                    value={form.kategori_id}
-                    onValueChange={(value) => setForm({ ...form, kategori_id: value })}
-                    aria-label="Kategori"
-                  >
-                    <option value="">Pilih kategori</option>
-                    {data.categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nama}
-                      </option>
-                    ))}
-                  </SearchSelect>
-                </div>
-                <div className="block text-sm font-semibold">
-                  <span>Satuan</span>
-                  <SearchSelect
-                    className={inputClass}
-                    required
-                    value={form.satuan_id}
-                    onValueChange={(value) => setForm({ ...form, satuan_id: value })}
-                    aria-label="Satuan"
-                  >
-                    <option value="">Pilih satuan</option>
-                    {data.units.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nama}
-                      </option>
-                    ))}
-                  </SearchSelect>
-                </div>
-                <label className="flex gap-2">
-                  <input
-                    type="checkbox"
-                    checked={form.aktif}
-                    onChange={(e) => setForm({ ...form, aktif: e.target.checked })}
-                  />
-                  Produk aktif
-                </label>
-                <label className="flex gap-2">
-                  <input
-                    type="checkbox"
-                    checked={form.is_favorit}
-                    onChange={(e) => setForm({ ...form, is_favorit: e.target.checked })}
-                  />
-                  Favorit toko (semua pengguna)
-                </label>
-                <div className="ui-form-actions flex flex-col gap-2">
-                  <BusyButton type="submit" className="h-12 w-full" busy={busy}>
-                    Simpan Produk
-                  </BusyButton>
-                </div>
-              </fieldset>
-            </form>
-          </div>
-        </ResponsivePanel>
-      )}
-      <div className="product-list min-w-0">
-        {notice && (
-          <p role="status" className="mb-3 rounded-xl border bg-card p-3 text-sm text-primary">
-            {notice}
-          </p>
-        )}
-        <div className="product-list-toolbar">
-          <div>
-            <h1>Produk</h1>
-            <p>{visibleProducts.length} produk dimuat</p>
-          </div>
-          {owner && (
-            <Button
-              disabled={busy}
-              onClick={() => {
-                setNotice('')
-                setError('')
-                setForm(empty)
-                setEditing(null)
-                setEditorOpen(true)
-              }}
-            >
-              <Plus />
-              Tambah Produk
-            </Button>
-          )}
-        </div>
-        <Panel
-          title="Daftar Produk"
-          subtitle={
-            loading
-              ? 'Memuat produk…'
-              : `${visibleProducts.length} produk ditampilkan${catalog.hasNext ? ' · gulir untuk lainnya' : ''}`
-          }
-        >
-          <div ref={searchBarRef} className="product-search-bar">
-            <Field
-              label="Cari daftar produk"
-              value={query}
-              onChange={(value) => {
-                setQuery(value)
-                searchBarRef.current?.scrollIntoView({ block: 'start' })
-              }}
-            />
-          </div>
-          <div className="divide-y" aria-busy={loading}>
-            {loading && <ProductLoading />}
-            {(!loading ? visibleProducts : []).map((p) => {
-              const content = (
-                <>
-                  <span className="product-row-info">
-                    <strong>
-                      {p.nama}{' '}
-                      {p.is_favorit && (
-                        <span className="text-amber-500" title="Favorit toko">
-                          ★
-                        </span>
-                      )}{' '}
-                      {!p.aktif && '(nonaktif)'}
-                    </strong>
-                    <span className="text-sm text-muted-foreground">
-                      {p.sku} · {p.barcode ?? 'Tanpa barcode'}
-                    </span>
-                  </span>
-                  <strong className="product-row-price">{money(p.harga_jual)}</strong>
-                </>
-              )
-              return owner ? (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="product-list-row product-row-button"
-                  aria-label={`Edit ${p.nama}`}
-                  aria-haspopup="dialog"
-                  disabled={busy}
-                  onClick={() => edit(p)}
-                >
-                  {content}
-                </button>
-              ) : (
-                <article key={p.id} className="product-list-row">
-                  {content}
-                </article>
-              )
-            })}
-            <CatalogStatus catalog={catalog} />
-            {!loading && !catalog.error && !visibleProducts.length && (
-              <p className="py-8 text-muted-foreground">
-                {query ? 'Produk tidak ditemukan.' : 'Belum ada produk.'}
-              </p>
-            )}
-          </div>
-        </Panel>
-      </div>
-    </div>
-  )
-}
-
-export function Masters({ data, refresh }: Props) {
+  currentUserId,
+  onProfileUpdated,
+}: Props & { currentUserId: number; onProfileUpdated: (profile: User) => void }) {
   const [tab, setTab] = useState('simple')
   return (
     <div className="masters-page mx-auto max-w-6xl space-y-5 p-5">
@@ -317,7 +52,9 @@ export function Masters({ data, refresh }: Props) {
         )}
         {tab === 'sources' && <Sources data={data} refresh={refresh} />}
         {tab === 'payments' && <Payments data={data} refresh={refresh} />}
-        {tab === 'users' && <UsersMaster />}
+        {tab === 'users' && (
+          <UsersMaster currentUserId={currentUserId} onProfileUpdated={onProfileUpdated} />
+        )}
       </div>
     </div>
   )

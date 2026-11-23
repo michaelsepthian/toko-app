@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
-import { ResponsivePanel } from '@/components/ui/responsive-panel'
+import { ResponsivePanel, useConfirmation } from '@/components/ui/responsive-panel'
 import { defaultDevices, openDrawer, printers, type DeviceSettings } from '@/lib/hardware'
 import { message } from '@/lib/api'
 import { useNotice } from '@/lib/use-notice'
@@ -17,6 +17,7 @@ export function Devices({
   settings: DeviceSettings
   onChange: (settings: DeviceSettings) => void
 }) {
+  const confirm = useConfirmation()
   const [names, setNames] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useNotice()
@@ -216,18 +217,23 @@ export function Devices({
                 </a>
               </>
             )}
-            <div className="flex flex-wrap gap-2">
-              <Button type="submit">Simpan pengaturan</Button>
+            <div className="ui-dialog-actions">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  if (window.confirm('Kembalikan semua pengaturan perangkat ke nilai awal?'))
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: 'Kembalikan pengaturan perangkat ke nilai awal?',
+                      action: 'Kembalikan pengaturan',
+                    })
+                  )
                     setDraft(defaultDevices)
                 }}
               >
                 Kembalikan pengaturan awal
               </Button>
+              <Button type="submit">Simpan pengaturan</Button>
             </div>
           </fieldset>
         </form>

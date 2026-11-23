@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ConfirmationProvider, ResponsivePanel } from '@/components/ui/responsive-panel'
 import { message, logout } from '@/lib/api'
 import type { Transaction, User } from '@/lib/types'
 import {
@@ -15,7 +16,8 @@ import {
 import { AuthGate } from './pos/auth-gate'
 import { Checkout } from './pos/checkout'
 import { SaleCheckout } from './pos/sale-checkout'
-import { Products, Masters, Inventory } from './pos/masters'
+import { Masters, Inventory } from './pos/masters'
+import { Products, type ProductDraftStatus, type ProductReviews } from './pos/products'
 import { History } from './pos/history'
 import { Devices } from './pos/devices'
 import { ErrorBox } from './pos/common'
@@ -26,12 +28,32 @@ import { useWorkspaceData } from '@/lib/use-workspace-data'
 import { WorkspaceHeader, type View } from './pos/workspace-header'
 
 export function PosApp() {
-  return <AuthGate>{(user) => <Workspace key={user.id} user={user} />}</AuthGate>
+  return (
+    <AuthGate>
+      {(user, onProfileUpdated) => (
+        <ConfirmationProvider key={user.id}>
+          <Workspace user={user} onProfileUpdated={onProfileUpdated} />
+        </ConfirmationProvider>
+      )}
+    </AuthGate>
+  )
 }
 
-function Workspace({ user }: { user: User }) {
+function Workspace({
+  user,
+  onProfileUpdated,
+}: {
+  user: User
+  onProfileUpdated: (profile: User) => void
+}) {
   const owner = user.peran === 'PEMILIK'
   const [view, setView] = useState<View>('cashier')
+  const [productReviews, setProductReviews] = useState<ProductReviews>(new Map())
+  const [productDraftStatus, setProductDraftStatus] = useState<ProductDraftStatus>({
+    count: 0,
+    saving: false,
+  })
+  const [pendingView, setPendingView] = useState<View | null>(null)
   const { data, loading, error, setError, refresh, refreshStocks } = useWorkspaceData(
     owner,
     view === 'purchases',
@@ -40,6 +62,8 @@ function Workspace({ user }: { user: User }) {
   const [devices, setDevices] = useState<DeviceSettings>(defaultDevices)
   const [lastSale, setLastSale] = useState<Transaction | null>(null)
   const headerRef = useRef<HTMLDivElement>(null)
+  const navigationRef = useRef<HTMLDivElement>(null)
+  const pinNavigation = view === 'products' || view === 'history' || view === 'shopping'
   const drawerBusy = useRef(false)
   const contentRef = useRef<HTMLDivElement>(null)
   useContentMotion(contentRef, view)
@@ -47,6 +71,35 @@ function Workspace({ user }: { user: User }) {
   useEffect(() => {
     clearActionHash()
   }, [])
+  useLayoutEffect(() => {
+    const slot = navigationRef.current
+    if (!pinNavigation || !slot) return
+    const root = document.documentElement
+    const top = 8
+    const update = () =>
+      slot.toggleAttribute('data-pinned', slot.getBoundingClientRect().top <= top)
+    const measure = () => {
+      const { left, width, height } = slot.getBoundingClientRect()
+      slot.style.setProperty('--pos-nav-left', `${left}px`)
+      slot.style.setProperty('--pos-nav-width', `${width}px`)
+      slot.style.setProperty('--pos-nav-shift', `${left + (width - root.clientWidth) / 2}px`)
+      root.style.setProperty('--pos-nav-clearance', `${height + top * 2}px`)
+      update()
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(slot)
+    if (headerRef.current) observer.observe(headerRef.current)
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', update, { passive: true })
+    measure()
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', update)
+      slot.removeAttribute('data-pinned')
+      root.style.removeProperty('--pos-nav-clearance')
+    }
+  }, [pinNavigation])
   const [operationalDateHost, setOperationalDateHost] = useState<HTMLDivElement | null>(null)
   useEffect(() => {
     setDevices(readDevices())
@@ -93,6 +146,7 @@ function Workspace({ user }: { user: User }) {
     function keyboard(event: KeyboardEvent) {
       if (
         event.defaultPrevented ||
+        (event.target instanceof Element && event.target.closest('.confirmation-panel')) ||
         event.isComposing ||
         event.ctrlKey ||
         event.metaKey ||
@@ -134,16 +188,28 @@ function Workspace({ user }: { user: User }) {
     }
   }
   return (
-    <main className="pos-app min-h-screen bg-background text-foreground">
-      <div ref={headerRef}>
+    <main className="pos-app min-h-screen bg-background text-foreground" data-view={view}>
+      <div ref={headerRef} className="pos-header-shell">
         <WorkspaceHeader
           user={user}
           view={view}
           devices={devices}
           loading={loading}
           canPrintLastSale={lastSale !== null}
+          navigationRef={navigationRef}
           operationalDateRef={setOperationalDateHost}
-          onNavigate={navigate}
+          onNavigate={(next) => {
+            if (view === 'products' && next !== view && productDraftStatus.count) {
+              const menu = headerRef.current?.querySelector<HTMLDetailsElement>('.pos-more[open]')
+              if (menu) {
+                menu.open = false
+                menu.querySelector('summary')?.focus()
+              }
+              setPendingView(next)
+              return
+            }
+            navigate(next)
+          }}
           onDrawer={() => void drawer()}
           onRefresh={() => {
             void refresh(false, true)
@@ -179,6 +245,44 @@ function Workspace({ user }: { user: User }) {
           </button>
         </div>
       )}
+      {view === 'products' && (
+        <ResponsivePanel
+          open={pendingView !== null}
+          onClose={() => setPendingView(null)}
+          title="Ada produk yang belum disimpan"
+        >
+          <p aria-live="polite">
+            {productDraftStatus.saving
+              ? 'Tunggu sampai penyimpanan harga selesai.'
+              : productDraftStatus.count
+                ? `Perubahan harga pada ${productDraftStatus.count} produk akan dibuang jika Anda meninggalkan menu ini.`
+                : 'Semua perubahan harga sudah disimpan.'}
+          </p>
+          <div className="ui-dialog-actions">
+            <Button
+              type="button"
+              variant="outline"
+              data-autofocus
+              onClick={() => setPendingView(null)}
+            >
+              Tetap di Produk
+            </Button>
+            <Button
+              type="button"
+              variant={productDraftStatus.count ? 'destructive' : 'default'}
+              disabled={productDraftStatus.saving}
+              onClick={() => {
+                if (pendingView === null) return
+                setPendingView(null)
+                setProductDraftStatus({ count: 0, saving: false })
+                navigate(pendingView)
+              }}
+            >
+              Tinggalkan
+            </Button>
+          </div>
+        </ResponsivePanel>
+      )}
       <div ref={contentRef} className="pos-view-content">
         <SaleCheckout
           loading={loading}
@@ -201,7 +305,16 @@ function Workspace({ user }: { user: User }) {
         )}
         {view === 'purchases' && owner && <Inventory data={data} refresh={refreshStocks} />}
         {view === 'products' && (
-          <Products loading={loading} data={data} refresh={refresh} owner={owner} />
+          <Products
+            loading={loading}
+            data={data}
+            refresh={refresh}
+            owner={owner}
+            userID={user.id}
+            reviews={productReviews}
+            setReviews={setProductReviews}
+            onDraftStatus={setProductDraftStatus}
+          />
         )}
         <ShoppingPlan
           active={view === 'shopping'}
@@ -219,7 +332,14 @@ function Workspace({ user }: { user: User }) {
             userID={user.id}
           />
         )}
-        {view === 'masters' && owner && <Masters data={data} refresh={refresh} />}
+        {view === 'masters' && owner && (
+          <Masters
+            data={data}
+            refresh={refresh}
+            currentUserId={user.id}
+            onProfileUpdated={onProfileUpdated}
+          />
+        )}
         {view === 'devices' && owner && <Devices settings={devices} onChange={setDevices} />}
       </div>
     </main>
