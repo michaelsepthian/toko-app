@@ -218,7 +218,7 @@ export function Products({
         showBarcode={preferences.showBarcode}
         reviewing={location === 'review'}
         checked={reviews.get(product.id)?.checked ?? false}
-        onReview={() => setReview(product, true)}
+        onReview={() => setReview(product, false)}
         onChecked={(checked) => setReview(product, checked)}
         onRemove={() => {
           if (dirty) setPendingRemoval(product)

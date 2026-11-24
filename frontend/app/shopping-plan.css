@@ -497,6 +497,9 @@
 .shopping-item:last-child {
   border-bottom: 0;
 }
+.shopping-item:has(> .shopping-item-body-button:enabled) {
+  cursor: pointer;
+}
 .shopping-check,
 .shopping-select-box {
   appearance: auto;
@@ -505,7 +508,6 @@
   margin: 0;
   flex-shrink: 0;
   accent-color: var(--primary);
-  cursor: pointer;
 }
 .shopping-select-box {
   width: 18px;

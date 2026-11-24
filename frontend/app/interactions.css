@@ -67,6 +67,38 @@
 .ui-tab-content {
   animation: ui-content-in 0.2s ease-out;
 }
+@layer base {
+  :where(
+    a[href],
+    button,
+    details > summary:first-of-type,
+    select,
+    input:is(
+      [type='button'],
+      [type='checkbox'],
+      [type='file'],
+      [type='radio'],
+      [type='reset'],
+      [type='submit']
+    ),
+    [role='button']
+  ):not(:disabled, [aria-disabled='true'], [data-disabled]),
+  :where(label:has(input:is([type='checkbox'], [type='radio']):enabled)) {
+    cursor: pointer;
+  }
+
+  :where(button, input, select, [role='button']):is(
+    :disabled,
+    [aria-disabled='true'],
+    [data-disabled]
+  ) {
+    cursor: default;
+  }
+
+  :where(input[type='date']:enabled:not([readonly]))::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+}
 .pos-app button,
 .pos-app summary {
   touch-action: manipulation;
@@ -109,6 +141,9 @@
 .responsive-panel::backdrop {
   background: var(--overlay, #0008);
   animation: ui-backdrop-in 0.2s ease-out both;
+}
+.responsive-panel[data-state='open']:not([aria-busy='true'])::backdrop {
+  cursor: pointer;
 }
 .responsive-panel[data-state='closing'] {
   animation: ui-modal-out 0.2s ease-in both;
@@ -211,7 +246,6 @@
 }
 .shopping-item-body-button {
   text-align: left;
-  cursor: pointer;
   border-radius: 8px;
 }
 .shopping-item-body-button:focus-visible {
