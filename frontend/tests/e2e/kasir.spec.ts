@@ -361,6 +361,71 @@ test('kasir tidak memiliki menu pemilik', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Buka Laci/ })).toBeVisible()
 })
 
+test('ukuran teks Perangkat berlaku di seluruh tampilan dan tersimpan di browser', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockAPI(page, 'KASIR')
+  const nav = page.getByRole('navigation', { name: 'Menu utama' })
+  const openDevices = async () => {
+    await page.getByLabel('Menu lainnya', { exact: true }).click()
+    await nav.getByRole('button', { name: 'Perangkat', exact: true }).click()
+  }
+  const fitViewport = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+
+  await openDevices()
+  const scale = page.getByRole('combobox', { name: 'Ukuran teks' })
+  const title = page.getByRole('heading', { name: 'Tampilan', exact: true })
+  await expect(scale).toHaveValue('1')
+  await expect(title).toHaveCSS('font-size', '20px')
+  await expect(page.getByRole('button', { name: 'Edit perangkat', exact: true })).toHaveCount(0)
+  for (const factor of [1.5, 2, 2.5]) {
+    await scale.selectOption(String(factor))
+    await expect(title).toHaveCSS('font-size', `${20 * factor}px`)
+    expect(await fitViewport()).toBe(true)
+  }
+  await nav.getByRole('button', { name: 'Produk', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Produk', exact: true })).toHaveCSS(
+    'font-size',
+    '60px',
+  )
+  await expect(page.getByRole('table', { name: 'Tabel daftar produk' })).toBeVisible()
+  expect(await fitViewport()).toBe(true)
+  await page.setViewportSize({ width: 320, height: 720 })
+  await nav.getByRole('button', { name: 'Penjualan', exact: true }).click()
+  const scan = page.getByLabel('Cari atau scan produk penjualan', { exact: true })
+  await scan.fill('0012345678901')
+  await scan.press('Enter')
+  await page.getByRole('tab', { name: /Keranjang/ }).click()
+  await expect(page.getByLabel('Jumlah Beras Ramos')).toHaveValue('1')
+  expect(await fitViewport()).toBe(true)
+  await page.getByRole('button', { name: 'Bayar', exact: true }).click()
+  const payment = page.getByRole('dialog', { name: 'Pembayaran', exact: true })
+  await expect(payment).toBeVisible()
+  await expect(payment.getByRole('heading', { name: 'Konfirmasi Pembayaran' })).toHaveCSS(
+    'font-size',
+    '57.5px',
+  )
+  expect(
+    await payment
+      .locator('.responsive-panel-body')
+      .evaluate((panel) => panel.scrollWidth <= panel.clientWidth),
+  ).toBe(true)
+  const cash = payment.getByLabel('Uang diterima')
+  await cash.fill('20000')
+  await expect(cash).toHaveValue('20.000')
+  const receipt = payment.getByLabel('Print struk setelah pembayaran')
+  await expect(receipt).toHaveCSS('appearance', 'none')
+  await receipt.check()
+  await receipt.uncheck()
+  await expect(receipt).not.toBeChecked()
+  await page.reload()
+  await openDevices()
+  await expect(scale).toHaveValue('2.5')
+  await scale.selectOption('1')
+  await expect(title).toHaveCSS('font-size', '20px')
+})
+
 test('retry setelah koneksi putus memakai body dan key yang sama', async ({ page }) => {
   const calls = await mockAPI(page, 'PEMILIK', true)
   await page.getByRole('button', { name: 'Tambah Beras Ramos ke keranjang', exact: true }).click()
@@ -1283,11 +1348,12 @@ test('periksa produk tanpa mengubah harga dan bagikan pengaturan kolom', async (
     .getByRole('button', { name: 'Periksa' })
     .click()
   await expect(catalog.getByRole('rowheader', { name: 'Beras Ramos' })).toHaveCount(0)
+  const nextReview = catalog.getByRole('button', { name: 'Periksa Produk Uji 2' })
+  await expect(nextReview).toBeFocused()
+  await expect(nextReview).toBeInViewport()
   const checkbox = review.getByRole('checkbox', { name: 'Sudah diperiksa Beras Ramos' })
-  await expect(checkbox).toBeFocused()
   await expect(checkbox).not.toBeChecked()
-  await expect(checkbox.locator('svg')).toBeVisible()
-  await expect(checkbox).toHaveText('')
+  await expect(checkbox).toHaveCSS('appearance', 'none')
   await expect(review.locator('.product-row-actions')).toHaveCSS('justify-content', 'center')
   const finish = page.getByRole('button', { name: 'Sudah Cek Semua' })
   await expect(finish).toBeDisabled()
@@ -1295,6 +1361,11 @@ test('periksa produk tanpa mengubah harga dan bagikan pengaturan kolom', async (
   await expect(catalog.getByRole('rowheader', { name: 'Produk Uji 2' })).toBeVisible()
   await expect(review.getByRole('rowheader', { name: 'Beras Ramos' })).toBeVisible()
   const columns = page.getByRole('group', { name: 'Kolom' })
+  const markup = page.getByLabel('Acuan markup (%)', { exact: true })
+  const columnsBounds = (await columns.boundingBox())!
+  const markupBounds = (await markup.boundingBox())!
+  expect(markupBounds.x).toBeGreaterThan(columnsBounds.x + columnsBounds.width)
+  await expect(columns.getByRole('checkbox', { name: 'Stok' })).toHaveCSS('appearance', 'none')
   await columns.getByRole('checkbox', { name: 'Stok' }).uncheck()
   await expect(catalog.getByRole('columnheader', { name: 'Stok' })).toHaveCount(0)
   await expect(review.getByRole('columnheader', { name: 'Stok' })).toHaveCount(0)
@@ -1332,6 +1403,7 @@ test('periksa produk tanpa mengubah harga dan bagikan pengaturan kolom', async (
   await expect(review.getByText('Perlu check')).toBeVisible()
   await checkbox.press('Space')
   await expect(checkbox).toBeChecked()
+  expect(await checkbox.evaluate((input) => getComputedStyle(input, '::before').opacity)).toBe('1')
   await expect(finish).toBeEnabled()
   await checkbox.click()
   await expect(checkbox).not.toBeChecked()
@@ -1358,7 +1430,9 @@ test('keluarkan satu produk dari daftar periksa dan konfirmasi pembuangan draf',
   const dialog = page.getByRole('dialog', { name: 'Keluarkan produk dari daftar periksa?' })
 
   await periksa.click()
-  await catalog.getByRole('button', { name: 'Periksa Produk Uji 2' }).click()
+  await expect(catalog.getByRole('button', { name: 'Periksa Produk Uji 2' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Tabel daftar produk' })).toBeFocused()
   await remove.click()
   await expect(remove).toHaveCount(0)
   await expect(periksa).toBeVisible()

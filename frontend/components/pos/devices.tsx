@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
 import { ResponsivePanel, useConfirmation } from '@/components/ui/responsive-panel'
+import { fontScales, useFontScale } from '@/components/ui/font-scale'
 import { defaultDevices, openDrawer, printers, type DeviceSettings } from '@/lib/hardware'
 import { message } from '@/lib/api'
 import { useNotice } from '@/lib/use-notice'
@@ -11,13 +12,16 @@ import { ErrorBox, Field, inputClass, Panel } from './common'
 import { SearchSelect } from './search-select'
 
 export function Devices({
+  owner,
   settings,
   onChange,
 }: {
+  owner: boolean
   settings: DeviceSettings
   onChange: (settings: DeviceSettings) => void
 }) {
   const confirm = useConfirmation()
+  const { scale, setScale } = useFontScale()
   const [names, setNames] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useNotice()
@@ -39,25 +43,46 @@ export function Devices({
           {status}
         </p>
       )}
-      <div className="grid gap-5 md:grid-cols-2">
-        <Panel
-          title="Printer & laci USB"
-          subtitle="Pengaturan disimpan pada browser komputer kasir ini."
-        >
-          <p className="mb-4 text-sm">
-            {settings.mode === 'qz'
-              ? `QZ Tray · ${settings.printer || 'Printer belum dipilih'}`
-              : 'Dialog cetak browser'}{' '}
-            · {settings.width} mm
-          </p>
-          <Button onClick={() => edit('printer')}>Edit perangkat</Button>
-        </Panel>
-        <Panel title="Identitas struk & scanner">
-          <p className="mb-1 font-semibold">{settings.storeName}</p>
-          <p className="mb-4 text-sm text-muted-foreground">{settings.address}</p>
-          <Button onClick={() => edit('identity')}>Edit identitas struk</Button>
-        </Panel>
-      </div>
+      <Panel title="Tampilan">
+        <label className="flex max-w-sm flex-col gap-1.5 text-sm font-semibold">
+          Ukuran teks
+          <select
+            className={inputClass}
+            value={scale}
+            onChange={(event) => {
+              const next = fontScales.find((value) => String(value) === event.target.value)
+              if (next !== undefined) setScale(next)
+            }}
+          >
+            {fontScales.map((value) => (
+              <option key={value} value={value}>
+                {value === 1 ? '1× (Normal)' : `${String(value).replace('.', ',')}×`}
+              </option>
+            ))}
+          </select>
+        </label>
+      </Panel>
+      {owner && (
+        <div className="grid gap-5 md:grid-cols-2">
+          <Panel
+            title="Printer & laci USB"
+            subtitle="Pengaturan disimpan pada browser komputer kasir ini."
+          >
+            <p className="mb-4 text-sm">
+              {settings.mode === 'qz'
+                ? `QZ Tray · ${settings.printer || 'Printer belum dipilih'}`
+                : 'Dialog cetak browser'}{' '}
+              · {settings.width} mm
+            </p>
+            <Button onClick={() => edit('printer')}>Edit perangkat</Button>
+          </Panel>
+          <Panel title="Identitas struk & scanner">
+            <p className="mb-1 font-semibold">{settings.storeName}</p>
+            <p className="mb-4 text-sm text-muted-foreground">{settings.address}</p>
+            <Button onClick={() => edit('identity')}>Edit identitas struk</Button>
+          </Panel>
+        </div>
+      )}
       <ResponsivePanel
         open={editor !== null}
         title={editor === 'identity' ? 'Edit identitas struk' : 'Edit perangkat'}

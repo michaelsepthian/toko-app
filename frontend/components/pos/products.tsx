@@ -331,7 +331,23 @@ export function Products({
             </Button>
           )}
         </div>
-        <ProductColumnOptions preferences={preferences} onChange={setPreferences} />
+        <div className="product-display-options">
+          <ProductColumnOptions preferences={preferences} onChange={setPreferences} />
+          {owner && (
+            <form
+              className="product-markup-controls"
+              onSubmit={(event) => {
+                event.preventDefault()
+                applyMarkup()
+              }}
+            >
+              <MarkupField value={markupInput} onChange={setMarkupInput} />
+              <Button type="submit" disabled={!validMarkup(markupInput)}>
+                Terapkan Acuan
+              </Button>
+            </form>
+          )}
+        </div>
         {!!reviewing.size && (
           <div className="mb-4">
             <Panel
@@ -378,20 +394,6 @@ export function Products({
                 toolbar.current?.scrollIntoView({ block: 'start' })
               }}
             />
-            {owner && (
-              <form
-                className="product-markup-controls"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  applyMarkup()
-                }}
-              >
-                <MarkupField value={markupInput} onChange={setMarkupInput} />
-                <Button type="submit" disabled={!validMarkup(markupInput)}>
-                  Terapkan Acuan
-                </Button>
-              </form>
-            )}
           </div>
           {stocks.error && (
             <div role="alert" className="px-3 py-2 text-sm text-destructive">

@@ -73,20 +73,24 @@ function Workspace({
   }, [])
   useLayoutEffect(() => {
     const slot = navigationRef.current
-    if (!pinNavigation || !slot) return
+    const nav = slot?.firstElementChild
+    if (!pinNavigation || !slot || !(nav instanceof HTMLElement)) return
     const root = document.documentElement
     const top = 8
     const update = () =>
       slot.toggleAttribute('data-pinned', slot.getBoundingClientRect().top <= top)
     const measure = () => {
-      const { left, width, height } = slot.getBoundingClientRect()
+      const { left, width } = slot.getBoundingClientRect()
+      const height = nav.offsetHeight
       slot.style.setProperty('--pos-nav-left', `${left}px`)
       slot.style.setProperty('--pos-nav-width', `${width}px`)
+      slot.style.setProperty('--pos-nav-height', `${height}px`)
       slot.style.setProperty('--pos-nav-shift', `${left + (width - root.clientWidth) / 2}px`)
-      root.style.setProperty('--pos-nav-clearance', `${height + top * 2}px`)
+      root.style.setProperty('--pos-nav-clearance', `${slot.offsetHeight + top * 2}px`)
       update()
     }
     const observer = new ResizeObserver(measure)
+    observer.observe(nav)
     observer.observe(slot)
     if (headerRef.current) observer.observe(headerRef.current)
     window.addEventListener('resize', measure)
@@ -340,7 +344,7 @@ function Workspace({
             onProfileUpdated={onProfileUpdated}
           />
         )}
-        {view === 'devices' && owner && <Devices settings={devices} onChange={setDevices} />}
+        {view === 'devices' && <Devices owner={owner} settings={devices} onChange={setDevices} />}
       </div>
     </main>
   )

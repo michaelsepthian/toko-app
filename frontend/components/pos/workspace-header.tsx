@@ -181,15 +181,15 @@ export function WorkspaceHeader({
                         <WalletCards />
                         Data Master
                       </Button>
-                      <Button
-                        variant={view === 'devices' ? 'default' : 'ghost'}
-                        onClick={() => onNavigate('devices')}
-                      >
-                        <Settings />
-                        Perangkat
-                      </Button>
                     </>
                   )}
+                  <Button
+                    variant={view === 'devices' ? 'default' : 'ghost'}
+                    onClick={() => onNavigate('devices')}
+                  >
+                    <Settings />
+                    Perangkat
+                  </Button>
 
                   <Button
                     variant="ghost"

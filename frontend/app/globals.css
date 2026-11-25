@@ -45,10 +45,19 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --text-xs: calc(0.75rem * var(--font-scale));
+  --text-sm: calc(0.875rem * var(--font-scale));
+  --text-base: calc(1rem * var(--font-scale));
+  --text-lg: calc(1.125rem * var(--font-scale));
+  --text-xl: calc(1.25rem * var(--font-scale));
+  --text-2xl: calc(1.5rem * var(--font-scale));
+  --text-3xl: calc(1.875rem * var(--font-scale));
+  --text-4xl: calc(2.25rem * var(--font-scale));
 }
 
 :root {
   color-scheme: light;
+  --font-scale: 1;
   --background: #f6f3ed;
   --foreground: #292c26;
   --card: #fffdf8;
@@ -135,6 +144,7 @@
   body {
     @apply bg-background text-foreground;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', sans-serif;
+    font-size: calc(1rem * var(--font-scale));
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
@@ -190,20 +200,20 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   height: 29px;
 }
 .pos-brand h1 {
-  font-size: 24px;
+  font-size: calc(24px * var(--font-scale));
   font-weight: 750;
   letter-spacing: -0.5px;
   line-height: 1.25;
 }
 .pos-brand p {
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   color: var(--muted-foreground);
   margin-top: 3px;
 }
 .pos-brand time {
   display: block;
   margin-top: 3px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   font-weight: 600;
 }
 .pos-header-actions {
@@ -217,7 +227,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 .pos-more > summary {
   height: 48px;
   padding: 0 14px;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale));
   border-radius: 12px;
 }
 .pos-operating-session {
@@ -242,11 +252,11 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   justify-content: space-between;
   gap: 8px;
   color: var(--muted-foreground);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   font-weight: 600;
 }
 .pos-operating-date small {
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
   font-weight: 500;
 }
 .pos-operating-date input {
@@ -257,7 +267,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   background: transparent;
   color: var(--foreground);
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   font-weight: 650;
   line-height: 1.4;
 }
@@ -291,7 +301,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 .pos-primary-nav button {
   flex: 1 0 auto;
   height: 50px;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale));
   padding-inline: clamp(8px, 1vw, 17px);
   border-radius: 13px;
 }
@@ -359,12 +369,12 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   min-height: 44px;
   justify-content: flex-start;
   padding: 0 12px;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
 }
 .pos-user-label {
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   color: var(--muted-foreground);
 }
 .pos-toast {
@@ -381,7 +391,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   display: flex;
   align-items: center;
   gap: 15px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
 }
 .pos-toast button {
   margin-left: auto;
@@ -421,18 +431,18 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 .sale-panel-heading h1,
 .sale-catalog-heading h2 {
-  font-size: 23px;
+  font-size: calc(23px * var(--font-scale));
   font-weight: 750;
   letter-spacing: -0.5px;
 }
 .sale-panel-heading p {
   margin-top: 2px;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   color: var(--muted-foreground);
 }
 .sale-clear {
   min-height: 44px;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
 }
 .sale-cart-body {
   flex: 1;
@@ -460,7 +470,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   min-width: 0;
 }
 .sale-line-name h2 {
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale));
   font-weight: 650;
   line-height: 1.3;
   overflow: hidden;
@@ -468,7 +478,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   white-space: nowrap;
 }
 .sale-line-name p {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   color: var(--muted-foreground);
   margin-top: 3px;
 }
@@ -489,7 +499,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   height: 36px;
   background: transparent;
   text-align: center;
-  font-size: 19px;
+  font-size: calc(19px * var(--font-scale));
   font-weight: 750;
   border-radius: 8px;
   outline: none;
@@ -513,7 +523,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   text-align: left;
   margin-left: 8px;
   white-space: nowrap;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale));
   font-weight: 750;
   min-width: 72px;
 }
@@ -534,11 +544,11 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   height: 44px;
 }
 .sale-empty strong {
-  font-size: 20px;
+  font-size: calc(20px * var(--font-scale));
   color: var(--foreground);
 }
 .sale-empty p {
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale));
 }
 .sale-summary {
   flex-shrink: 0;
@@ -554,18 +564,18 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   margin-bottom: 6px;
 }
 .sale-total > span {
-  font-size: clamp(22px, 4cqi, 28px);
+  font-size: calc(clamp(22px, 4cqi, 28px) * var(--font-scale));
   font-weight: 700;
 }
 .sale-total > strong {
-  font-size: clamp(26px, 2.2vw, 34px);
+  font-size: calc(clamp(26px, 2.2vw, 34px) * var(--font-scale));
   font-weight: 850;
   white-space: nowrap;
   letter-spacing: -1.1px;
 }
 .sale-discounts {
   margin-bottom: 7px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   color: var(--muted-foreground);
 }
 .sale-discounts > summary {
@@ -595,11 +605,11 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 .sale-discount-fields p {
   grid-column: 1/-1;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
 }
 .sale-methods legend {
   margin-bottom: 5px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   font-weight: 650;
 }
 .sale-methods > div {
@@ -612,7 +622,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   min-width: 0;
   gap: 5px;
   padding: 0 6px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   border-radius: 9px;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -627,7 +637,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   background: var(--background);
   padding: 10px 16px;
   margin: 11px 0;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale));
   font-weight: 600;
   cursor: pointer;
 }
@@ -647,7 +657,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   margin-top: 8px;
   border-radius: 10px;
   justify-content: flex-start;
-  font-size: 17px;
+  font-size: calc(17px * var(--font-scale));
   font-weight: 750;
   padding: 0 12px;
 }
@@ -656,7 +666,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   background: color-mix(in oklch, var(--primary-foreground) 12%, transparent);
   padding: 3px 8px;
   border-radius: 6px;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
 }
 .sale-search-area {
   border-bottom: 1px solid var(--border);
@@ -673,7 +683,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   padding: 6px 9px;
   border-radius: 11px;
   background: var(--muted);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   font-family: inherit;
   font-weight: 600;
 }
@@ -704,7 +714,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   width: 100%;
   min-width: 0;
   height: 100%;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale));
   background: transparent;
   border: 0;
   outline: none;
@@ -714,13 +724,13 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 .sale-search-hint {
   margin-top: 11px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   line-height: 1.5;
   color: var(--muted-foreground);
 }
 .sale-key-hint {
   margin-top: 7px;
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   color: var(--muted-foreground);
 }
 .sale-key-hint kbd,
@@ -780,7 +790,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   margin-bottom: 14px;
 }
 .sale-product-top span {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   background: var(--muted);
   padding: 5px 10px;
   border-radius: 11px;
@@ -794,7 +804,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   flex-shrink: 0;
 }
 .sale-product h3 {
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale));
   font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -802,13 +812,13 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 .sale-product > strong {
   margin-top: auto;
   padding-top: 20px;
-  font-size: 23px;
+  font-size: calc(23px * var(--font-scale));
   font-weight: 800;
   letter-spacing: -0.5px;
 }
 .sale-product > p {
   margin-top: 4px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   color: var(--muted-foreground);
 }
 .sale-no-products {
@@ -818,7 +828,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   border: 1px solid #d99719;
   border-radius: 12px;
   padding: 12px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
 }
 .sale-pending button {
   margin-top: 10px;
@@ -853,7 +863,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   margin-bottom: 25px;
 }
 .sale-eyebrow {
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   font-weight: 750;
   letter-spacing: 2px;
   color: var(--foreground);
@@ -861,7 +871,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 .sale-payment-heading h2 {
   margin-top: 4px;
-  font-size: clamp(23px, 2.5vw, 32px);
+  font-size: calc(clamp(23px, 2.5vw, 32px) * var(--font-scale));
   font-weight: 850;
   letter-spacing: -0.7px;
 }
@@ -883,20 +893,20 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   margin: 20px 0 24px;
 }
 .sale-payment-total p {
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale));
   font-weight: 600;
   color: var(--muted-foreground);
 }
 .sale-payment-total strong {
   display: block;
   margin-top: 7px;
-  font-size: clamp(32px, 3.2vw, 45px);
+  font-size: calc(clamp(32px, 3.2vw, 45px) * var(--font-scale));
   font-weight: 850;
   letter-spacing: -1px;
 }
 .sale-cash-label {
   display: block;
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale));
   font-weight: 700;
   margin-bottom: 23px;
 }
@@ -912,7 +922,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   border: 1px solid var(--border);
   border-radius: 15px;
   background: var(--background);
-  font-size: 24px;
+  font-size: calc(24px * var(--font-scale));
 }
 .sale-cash-input input {
   width: 100%;
@@ -923,7 +933,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   padding: 0 17px;
   background: var(--background);
   outline: none;
-  font-size: 34px;
+  font-size: calc(34px * var(--font-scale));
   font-weight: 800;
 }
 .sale-cash-input input:focus {
@@ -934,21 +944,21 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   height: 64px;
   width: 100%;
   padding: 0 15px;
-  font-size: 21px;
+  font-size: calc(21px * var(--font-scale));
   font-weight: 750;
   border-radius: 12px;
 }
 .sale-dialog-hint {
   margin-top: 13px;
   text-align: center;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   color: var(--muted-foreground);
 }
 .sale-noncash {
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
   line-height: 1.6;
 }
 .sale-reference {
@@ -959,7 +969,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 .sale-success h2 {
   margin: 7px 0 23px;
-  font-size: 27px;
+  font-size: calc(27px * var(--font-scale));
   font-weight: 750;
 }
 .sale-change {
@@ -968,7 +978,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   padding: 28px 15px;
   background: var(--primary);
   color: var(--primary-foreground);
-  font-size: clamp(40px, 5vw, 62px);
+  font-size: calc(clamp(40px, 5vw, 62px) * var(--font-scale));
   font-weight: 850;
   letter-spacing: -1.7px;
 }
@@ -985,23 +995,23 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   padding: 16px;
 }
 .sale-success-values p {
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   color: var(--muted-foreground);
   margin-bottom: 5px;
 }
 .sale-success-values strong {
-  font-size: 23px;
+  font-size: calc(23px * var(--font-scale));
   font-weight: 750;
 }
 .sale-receipt-number {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
   margin: 10px 0 20px;
 }
 .sale-reprint {
   margin: 10px auto -10px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   color: var(--muted-foreground);
 }
 @media (min-width: 1024px) {
@@ -1029,10 +1039,10 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 @media (min-width: 1600px) {
   .sale-panel-heading h1,
   .sale-catalog-heading h2 {
-    font-size: 26px;
+    font-size: calc(26px * var(--font-scale));
   }
   .sale-line-name h2 {
-    font-size: 17px;
+    font-size: calc(17px * var(--font-scale));
   }
   .sale-quantity button,
   .sale-remove {
@@ -1040,10 +1050,10 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     height: 38px;
   }
   .sale-line-total {
-    font-size: 18px;
+    font-size: calc(18px * var(--font-scale));
   }
   .sale-product h3 {
-    font-size: 20px;
+    font-size: calc(20px * var(--font-scale));
   }
   .sale-product {
     padding: 18px;
@@ -1069,10 +1079,10 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   }
   .pos-brand p {
     max-width: 270px;
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale));
   }
   .pos-brand h1 {
-    font-size: 21px;
+    font-size: calc(21px * var(--font-scale));
   }
   .pos-brand-icon {
     width: 48px;
@@ -1087,7 +1097,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   .pos-more > summary {
     height: 41px;
     padding: 0 10px;
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale));
   }
   .pos-operating-date {
     height: 41px;
@@ -1095,7 +1105,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     padding: 2px 8px;
   }
   .pos-operating-date input {
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale));
   }
   .pos-operating-session kbd {
     display: none;
@@ -1107,7 +1117,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   }
   .pos-primary-nav button {
     flex: 1;
-    font-size: 14px;
+    font-size: calc(14px * var(--font-scale));
     padding: 0 10px;
     height: 44px;
   }
@@ -1127,7 +1137,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   }
   .sale-line-total {
     min-width: 0;
-    font-size: 18px;
+    font-size: calc(18px * var(--font-scale));
   }
   .sale-quantity button,
   .sale-remove {
@@ -1135,7 +1145,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     height: 42px;
   }
   .sale-search input {
-    font-size: 16px;
+    font-size: calc(16px * var(--font-scale));
   }
   .sale-search {
     height: 57px;
@@ -1146,13 +1156,13 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     border-radius: 17px;
   }
   .sale-product h3 {
-    font-size: 16px;
+    font-size: calc(16px * var(--font-scale));
   }
   .sale-product > strong {
-    font-size: 20px;
+    font-size: calc(20px * var(--font-scale));
   }
   .sale-product-top span {
-    font-size: 11px;
+    font-size: calc(11px * var(--font-scale));
   }
   .sale-payment-dialog {
     padding: 23px;
@@ -1162,14 +1172,14 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     padding: 13px;
   }
   .sale-success-values strong {
-    font-size: 19px;
+    font-size: calc(19px * var(--font-scale));
   }
   .sale-cash-input input {
-    font-size: 27px;
+    font-size: calc(27px * var(--font-scale));
     height: 66px;
   }
   .sale-complete {
-    font-size: 17px;
+    font-size: calc(17px * var(--font-scale));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1201,7 +1211,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   color: var(--foreground);
   padding: 12px;
   border-radius: 12px;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
 }
 .sale-stock-warning strong {
   color: #d97706;
@@ -1258,7 +1268,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   min-width: 0;
   outline: none;
   background: transparent;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale));
 }
 .search-select-options {
   max-height: 240px;
@@ -1275,7 +1285,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   border-radius: 8px;
   padding: 10px;
   cursor: pointer;
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale));
 }
 .search-select-options button[data-highlighted='true'] {
   background: var(--accent);
@@ -1298,7 +1308,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   flex-shrink: 0;
   margin: 0;
   padding: 8px 10px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
 }
 .sale-cart-body > .sale-stock-warning summary {
   cursor: pointer;
@@ -1316,7 +1326,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   row-gap: 0;
 }
 .sale-total > strong {
-  font-size: clamp(34px, 9cqi, 64px);
+  font-size: calc(clamp(34px, 9cqi, 64px) * var(--font-scale));
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -1339,7 +1349,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   width: 100%;
   height: 48px;
   margin-top: 0;
-  font-size: 19px;
+  font-size: calc(19px * var(--font-scale));
 }
 .sale-panel-divider {
   display: none;
@@ -1388,7 +1398,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 
 .sale-finish-key {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   padding: 3px 7px;
   border: 1px solid currentColor;
   border-radius: 6px;
@@ -1448,7 +1458,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   align-items: center;
   gap: 8px 12px;
   margin-top: 12px;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
 }
 .sale-sort-toolbar > .search-select {
   flex: 1;
@@ -1467,7 +1477,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   background: var(--background);
   color: var(--foreground);
   text-align: left;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   cursor: pointer;
 }
 .sale-sort-trigger:focus-visible,
@@ -1489,7 +1499,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 .sale-sort-note {
   margin-top: 7px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   color: var(--muted-foreground);
 }
 .sale-product-tile {
@@ -1537,7 +1547,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   text-align: center;
 }
 .sale-payment-progress h2 {
-  font-size: clamp(25px, 4vw, 36px);
+  font-size: calc(clamp(25px, 4vw, 36px) * var(--font-scale));
   font-weight: 800;
 }
 .sale-payment-progress > p {
@@ -1546,7 +1556,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 .sale-payment-progress .sale-payment-muted {
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
 }
 .sale-payment-progress .sale-complete {
   margin-top: 10px;
@@ -1583,7 +1593,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 .sale-change-status {
   margin-top: 14px;
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   overflow-wrap: anywhere;
 }
 .sale-change-spinner {
@@ -1743,7 +1753,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   letter-spacing: -0.4px;
 }
 .sale-product-top span {
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   padding: 4px 8px;
   border-radius: 7px;
   color: var(--muted-foreground);
@@ -1764,7 +1774,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   justify-content: space-between;
   gap: 12px;
   margin-top: 10px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   color: var(--muted-foreground);
 }
 .sale-shortcuts {
@@ -1863,7 +1873,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   border: 1px solid transparent;
   border-radius: 9px;
   color: var(--muted-foreground);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale));
   font-weight: 600;
   cursor: pointer;
 }
@@ -1894,7 +1904,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   border-radius: 6px;
   background: var(--muted);
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale));
   font-variant-numeric: tabular-nums;
 }
 .sale-draft-count > svg {
@@ -1943,7 +1953,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   border-radius: 9px;
   background: var(--card);
   color: var(--primary);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   font-weight: 600;
   cursor: pointer;
 }
@@ -2029,7 +2039,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 
 .sale-draft-main {
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   font-weight: 500;
   color: var(--muted-foreground);
 }
@@ -2076,14 +2086,14 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 .history-row-info > strong {
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
 }
 .history-row-meta {
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
 }
 .history-row-total {
-  font-size: 17px;
+  font-size: calc(17px * var(--font-scale));
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -2096,7 +2106,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   border-radius: 6px;
   background: var(--selection);
   color: var(--primary);
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -2112,7 +2122,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   margin-bottom: 16px;
 }
 .product-list-toolbar h1 {
-  font-size: 24px;
+  font-size: calc(24px * var(--font-scale));
   font-weight: 750;
   letter-spacing: -0.6px;
 }
@@ -2171,7 +2181,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     border-radius: 18px;
   }
   .sale-panel-heading h1 {
-    font-size: 20px;
+    font-size: calc(20px * var(--font-scale));
   }
   .sale-search-area {
     padding: 12px;
@@ -2193,17 +2203,17 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   }
   .sale-favorites-filter {
     min-height: 44px;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale));
   }
   .sale-sort-refresh {
     min-height: 36px;
   }
   .sale-product h3 {
-    font-size: 14px;
+    font-size: calc(14px * var(--font-scale));
     line-height: 1.4;
   }
   .sale-product > strong {
-    font-size: 17px;
+    font-size: calc(17px * var(--font-scale));
     letter-spacing: -0.4px;
   }
   .sale-product-favorite {
@@ -2216,21 +2226,21 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   }
   .sale-quantity input {
     width: 46px;
-    font-size: 16px;
+    font-size: calc(16px * var(--font-scale));
   }
   .sale-cart-body:has(> .sale-cart-line) > .sale-cart-line {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
   .sale-line-total {
     text-align: right;
-    font-size: 16px;
+    font-size: calc(16px * var(--font-scale));
     margin-left: 0;
   }
   .sale-total > span {
-    font-size: 16px;
+    font-size: calc(16px * var(--font-scale));
   }
   .sale-total > strong {
-    font-size: 27px;
+    font-size: calc(27px * var(--font-scale));
   }
   .sale-payment-dialog {
     max-height: calc(100dvh - 24px);
@@ -2255,7 +2265,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   .history-tabs button {
     flex-shrink: 0;
     min-height: 44px;
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale));
     padding-inline: 12px;
   }
   .history-filter {
@@ -2280,7 +2290,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   }
   .history-row-total {
     grid-column: 1;
-    font-size: 20px;
+    font-size: calc(20px * var(--font-scale));
   }
   .history-row-chevron {
     grid-column: 2;
@@ -2296,7 +2306,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     padding: 16px;
   }
   .history-detail-heading h2 {
-    font-size: 17px;
+    font-size: calc(17px * var(--font-scale));
   }
   .history-detail-heading > button {
     flex-shrink: 0;
@@ -2318,7 +2328,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     min-width: 0;
   }
   .pos-brand time {
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale));
     overflow-wrap: anywhere;
   }
   .pos-brand p {
@@ -2331,7 +2341,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     flex: 1 1 0;
     gap: 6px;
     padding-inline: 6px;
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale));
   }
 }
 @media (max-width: 600px) {
@@ -2348,7 +2358,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     grid-row: 1;
     text-align: center;
     color: var(--muted-foreground);
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale));
   }
   .history-pagination button {
     min-width: 0;
@@ -2374,18 +2384,18 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   justify-content: flex-start;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale));
 }
 .pos-operating-caption small {
   padding: 1px 4px;
   border-radius: 4px;
   background: var(--muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--font-scale));
 }
 .pos-operating-date > .pos-operating-value {
   display: block;
   color: var(--foreground);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   font-weight: 700;
   line-height: 1.3;
   white-space: nowrap;
@@ -2438,7 +2448,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     padding: 5px 36px 5px 10px;
   }
   .pos-operating-date > .pos-operating-value {
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale));
   }
   .pos-operating-icon {
     right: 10px;
@@ -2482,7 +2492,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   padding: 0 14px;
   border: 0;
   border-radius: 12px 0 0 12px;
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale));
 }
 .pos-quick-actions .pos-more > summary {
   height: 48px;
@@ -2502,7 +2512,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   .pos-quick-actions > button {
     height: 46px;
     padding-inline: 10px;
-    font-size: 13px;
+    font-size: calc(13px * var(--font-scale));
   }
   .pos-quick-actions .pos-more > summary {
     height: 46px;
@@ -2594,7 +2604,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   border-radius: 12px;
   background: var(--card);
   color: var(--primary);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
   font-weight: 650;
   text-align: center;
 }
@@ -2654,11 +2664,6 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     align-items: center;
     min-height: 44px;
   }
-  .masters-page input[type='checkbox'] {
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-  }
 }
 @media (max-width: 1023px) {
   .purchase-stock-list {
@@ -2712,10 +2717,10 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   .purchase-totals > div:last-child {
     flex-direction: column;
     gap: 4px;
-    font-size: 24px;
+    font-size: calc(24px * var(--font-scale));
   }
   .purchase-totals > div:last-child dt {
-    font-size: 16px;
+    font-size: calc(16px * var(--font-scale));
   }
   .purchase-totals > div:last-child dd {
     text-align: left;
@@ -2772,7 +2777,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     border: 1px solid var(--border);
     border-radius: 12px;
     background: var(--card);
-    font-size: 14px;
+    font-size: calc(14px * var(--font-scale));
     font-weight: 650;
     cursor: pointer;
   }
@@ -2786,7 +2791,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
     padding: 2px 6px;
     border-radius: 6px;
     background: var(--muted);
-    font-size: 12px;
+    font-size: calc(12px * var(--font-scale));
     text-align: center;
   }
   .mobile-cart-tabs > button[aria-selected='true'] span {
@@ -2823,11 +2828,24 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   padding-block: 0.75rem;
   background: var(--card);
 }
-.product-markup-controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+.product-display-options {
+  display: flex;
+  flex-wrap: wrap;
   align-items: end;
+  gap: 0.75rem 1.5rem;
+  margin-block: 0.5rem 1rem;
+}
+.product-markup-controls {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 0 1 24rem;
+  align-items: end;
+  min-width: 0;
   gap: 0.5rem;
+}
+.product-markup-controls > label {
+  flex: 1 1 10rem;
+  max-width: 15rem;
 }
 .product-markup-controls > button {
   min-height: 3rem;
@@ -2837,8 +2855,8 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem 0.875rem;
-  margin-block: 0.5rem 1rem;
-  font-size: 0.875rem;
+  min-inline-size: 0;
+  font-size: calc(0.875rem * var(--font-scale));
   font-weight: 600;
 }
 .product-column-options legend,
@@ -2858,11 +2876,6 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   min-height: 2.25rem;
   cursor: pointer;
 }
-.product-column-options input {
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--primary);
-}
 .product-table-scroll {
   container-type: inline-size;
   max-width: 100%;
@@ -2873,13 +2886,18 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   border: 1px solid var(--border);
   border-radius: 0.75rem;
 }
+@media (max-width: 600px) {
+  .product-table-scroll {
+    max-height: max(15rem, 68dvh);
+  }
+}
 .product-table {
   --product-name-size: clamp(128px, var(--product-name-width), 70cqi);
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   text-align: left;
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--font-scale));
 }
 .product-table :is(th, td) {
   padding: 0.75rem;
@@ -2963,7 +2981,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 .product-price-editor > label > span {
   height: 2.25rem;
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--font-scale));
 }
 .product-price-note {
   display: grid;
@@ -2997,16 +3015,9 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 .product-row-actions {
   display: flex;
+  align-items: center;
   justify-content: center;
   gap: 0.375rem;
-}
-.product-review-check[aria-checked='true'] {
-  border-color: light-dark(#86efac, #166534);
-  background: light-dark(#f0fdf4, #12301d);
-  color: light-dark(#166534, #86efac);
-}
-.product-review-check[aria-checked='true']:hover {
-  background: light-dark(#dcfce7, #164126);
 }
 .product-price-save {
   background: #166534;
@@ -3014,15 +3025,6 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 .product-price-save:hover {
   background: #14532d;
-}
-@media (min-width: 768px) {
-  .products-page .product-table-toolbar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-  }
-  .product-markup-controls {
-    grid-template-columns: 9rem auto;
-  }
 }
 
 .product-editor-dialog {
@@ -3052,7 +3054,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   background: var(--card);
 }
 .product-dialog-heading h2 {
-  font-size: 22px;
+  font-size: calc(22px * var(--font-scale));
   font-weight: 750;
 }
 .product-dialog-heading button {
@@ -3069,10 +3071,6 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   align-items: center;
   min-height: 44px;
 }
-.product-dialog-body input[type='checkbox'] {
-  width: 18px;
-  height: 18px;
-}
 .product-page-end {
   grid-column: 1/-1;
   display: flex;
@@ -3080,7 +3078,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   justify-content: center;
   min-height: 48px;
   padding: 12px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   color: var(--muted-foreground);
   text-align: center;
 }
@@ -3092,7 +3090,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 .sale-product-options {
   margin-top: 8px;
   color: var(--muted-foreground);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
 }
 .sale-product-options > summary {
   width: fit-content;
@@ -3128,7 +3126,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   gap: 10px;
   margin-bottom: 16px;
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale));
 }
 .product-loading > p svg,
 .product-favorite-progress svg {
@@ -3178,7 +3176,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   border-radius: 16px;
   background: color-mix(in srgb, var(--card) 94%, transparent);
   color: var(--primary);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   text-align: center;
   pointer-events: none;
 }
@@ -3293,7 +3291,7 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   padding: 5px 9px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale));
   color: var(--muted-foreground);
 }
 .user-role[data-owner='true'] {

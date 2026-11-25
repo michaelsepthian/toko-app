@@ -1,5 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { FontScaleProvider } from '@/components/ui/font-scale'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -21,7 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="id">
       <body className="antialiased">
-        {children}
+        <FontScaleProvider>{children}</FontScaleProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

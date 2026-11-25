@@ -1,7 +1,7 @@
 'use client'
 
 import Decimal from 'decimal.js'
-import { Check, Circle, CircleCheck, ClipboardCheck, Pencil, Sparkles, Trash2 } from 'lucide-react'
+import { Check, ClipboardCheck, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { productPricing, purchaseCost, validProductPrice } from '@/lib/product-pricing'
@@ -219,30 +219,37 @@ export function ProductRow({
           <td>
             <div className="product-row-actions">
               {reviewing ? (
-                <Button
-                  type="button"
-                  role="checkbox"
-                  variant="outline"
-                  size="icon"
-                  className="product-review-check"
+                <input
+                  type="checkbox"
                   data-product-review-check
                   aria-label={`Sudah diperiksa ${product.nama}`}
-                  aria-checked={checked}
+                  checked={checked}
                   title="Sudah diperiksa"
                   disabled={saving}
-                  onClick={() => onChecked(!checked)}
-                >
-                  {checked ? <CircleCheck aria-hidden="true" /> : <Circle aria-hidden="true" />}
-                </Button>
+                  onChange={(event) => onChecked(event.target.checked)}
+                />
               ) : (
                 <Button
                   type="button"
                   variant="outline"
+                  data-product-review-action
                   aria-label={`Periksa ${product.nama}`}
-                  onClick={() => {
+                  onClick={(event) => {
+                    const row = event.currentTarget.closest('tr')
+                    const neighbor = row?.nextElementSibling ?? row?.previousElementSibling
+                    const continuation =
+                      neighbor?.querySelector<HTMLElement>('[data-product-review-action]') ??
+                      row?.closest<HTMLElement>('.product-table-scroll')
+
                     onReview()
                     onEditing(false)
-                    focusProductControl(product.id, '[data-product-review-check]')
+                    if (!continuation) return
+                    continuation.focus({ preventScroll: true })
+                    requestAnimationFrame(() => {
+                      if (document.activeElement === continuation) {
+                        continuation.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+                      }
+                    })
                   }}
                 >
                   <ClipboardCheck aria-hidden="true" />
