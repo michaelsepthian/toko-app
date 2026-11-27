@@ -40,6 +40,7 @@ import type { SaleSlot } from '@/lib/sale-drafts'
 import { ErrorBox, Field } from './common'
 import { SaleLayout } from './sale-layout'
 import { SaleCatalog } from './sale-catalog'
+import { SaleTotal } from './sale-total'
 import { SearchSelect } from './search-select'
 import { MobileCartTabs, type MobileCartPanel } from './mobile-cart-tabs'
 import {
@@ -730,7 +731,7 @@ export function SaleCheckout({
           <ErrorBox>{error || drafts.storageError}</ErrorBox>
         </div>
       )}
-      <SaleLayout>
+      <SaleLayout userId={user.id}>
         <section
           id="sale-panel-cart"
           role="tabpanel"
@@ -943,10 +944,7 @@ export function SaleCheckout({
             )}
           </div>
           <div className="sale-summary">
-            <div className="sale-total">
-              <span>Total Belanja</span>
-              <strong>{money(preview.total)}</strong>
-            </div>
+            <SaleTotal userId={user.id} amount={money(preview.total)} />
             <fieldset className="sale-methods" disabled={locked}>
               <legend>Metode pembayaran</legend>
               <div>

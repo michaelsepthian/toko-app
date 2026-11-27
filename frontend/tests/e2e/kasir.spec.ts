@@ -426,6 +426,31 @@ test('ukuran teks Perangkat berlaku di seluruh tampilan dan tersimpan di browser
   await expect(title).toHaveCSS('font-size', '20px')
 })
 
+test('skala 1,5× menjaga isian dan label pembayaran pembelian tetap muat', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.addInitScript(() => localStorage.setItem('toko:font-scale', '1.5'))
+  await mockAPI(page)
+  await page.getByLabel('Menu lainnya', { exact: true }).click()
+  await page.getByRole('button', { name: 'Pembelian', exact: true }).click()
+  const scan = page.getByLabel('Cari atau scan produk pembelian', { exact: true })
+  await scan.fill('0012345678901')
+  await scan.press('Enter')
+  await page.getByRole('tab', { name: /Keranjang/ }).click()
+  await expect(page.getByLabel('Jumlah Beras Ramos')).toHaveValue('1')
+  const price = page.getByLabel('Harga beli Beras Ramos', { exact: true })
+  await price.fill('12345678')
+  await expect(price).toHaveValue('12.345.678')
+  const method = page.getByRole('button', { name: 'Metode pembayaran', exact: true })
+  await method.click()
+  await page.getByRole('option', { name: 'Transfer Supplier' }).click()
+  const label = method.getByText('Transfer Supplier', { exact: true })
+  await expect(label).toHaveCSS('white-space', 'normal')
+  expect(await method.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(
+    true,
+  )
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
 test('retry setelah koneksi putus memakai body dan key yang sama', async ({ page }) => {
   const calls = await mockAPI(page, 'PEMILIK', true)
   await page.getByRole('button', { name: 'Tambah Beras Ramos ke keranjang', exact: true }).click()
@@ -584,6 +609,132 @@ test('lebar panel dapat diubah horizontal dan tombol bayar tetap selebar panel',
   expect(pay.y).toBeGreaterThan(methods.y)
   await divider.dblclick()
   await expect(divider).toHaveAttribute('aria-valuenow', '45')
+})
+
+test('geser tinggi total belanja untuk memperbesar dan memperkecil nominal', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await mockAPI(page)
+  await page.getByRole('button', { name: 'Tambah Beras Ramos ke keranjang', exact: true }).click()
+  const separator = page.getByRole('separator', { name: 'Atur tinggi total belanja' })
+  const label = page.getByText('Total Belanja', { exact: true })
+  const total = page.locator('#sale-total-amount')
+  const fontSize = () => total.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
+  const expectAlignment = async () => {
+    const labelBox = (await label.boundingBox())!
+    const totalBox = (await total.boundingBox())!
+    expect(labelBox.x + labelBox.width).toBeLessThan(totalBox.x)
+    expect(labelBox.y + labelBox.height / 2).toBeCloseTo(totalBox.y + totalBox.height / 2, 0)
+  }
+  const drag = async (distance: number) => {
+    const handle = (await separator.boundingBox())!
+    const x = handle.x + handle.width / 2
+    const y = handle.y + handle.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y + distance, { steps: 4 })
+    await page.mouse.up()
+  }
+
+  const initialFontSize = await fontSize()
+  expect(initialFontSize).toBeGreaterThanOrEqual(48)
+  const initialHeight = (await total.boundingBox())!.height
+  await expectAlignment()
+  await drag(-72)
+  await expect.poll(fontSize).toBeGreaterThan(initialFontSize * 1.25)
+  expect((await total.boundingBox())!.height).toBeGreaterThan(initialHeight)
+  await drag(120)
+  await expect.poll(fontSize).toBeLessThan(initialFontSize)
+  await separator.press('ArrowUp')
+  await expect(separator).toHaveAttribute('aria-valuenow', '44')
+  await separator.dblclick()
+  await expect(separator).toHaveAttribute('aria-valuenow', '72')
+
+  await page.getByLabel('Jumlah Beras Ramos').fill('9999')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('tab', { name: /Keranjang/ }).click()
+  await separator.press('End')
+  await expectAlignment()
+  expect(await total.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await expect(total).toContainText('99.990.000')
+})
+
+test('ukuran panel penjualan tersimpan setelah refresh dan login per akun', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.addInitScript(() => localStorage.setItem('toko:sale-panel-width', '50'))
+  await mockAPI(page)
+  const otherUser = { id: 2, nama: 'Kasir Lain', username: 'kasir-lain', peran: 'KASIR' }
+  const cors = {
+    'access-control-allow-origin': 'http://127.0.0.1:3007',
+    'access-control-allow-credentials': 'true',
+  }
+  let otherUserSignedIn = false
+  await page.route('http://api.test/api/v1/auth/login', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.fallback()
+      return
+    }
+    otherUserSignedIn = route.request().postDataJSON().username === otherUser.username
+    if (!otherUserSignedIn) {
+      await route.fallback()
+      return
+    }
+    await route.fulfill({
+      headers: cors,
+      json: {
+        data: {
+          user: otherUser,
+          access_token: 'test.jwt.signature',
+          expires_at: new Date(Date.now() + 1800000).toISOString(),
+          session_expires_at: new Date(Date.now() + 17 * 3600000).toISOString(),
+        },
+      },
+    })
+  })
+  await page.route('http://api.test/api/v1/me', async (route) => {
+    if (otherUserSignedIn && route.request().method() === 'GET') {
+      await route.fulfill({ headers: cors, json: { data: otherUser } })
+    } else {
+      await route.fallback()
+    }
+  })
+  const width = page.getByRole('separator', { name: 'Atur lebar daftar belanja' })
+  const height = page.getByRole('separator', { name: 'Atur tinggi total belanja' })
+  const logout = async () => {
+    await page.getByLabel('Menu lainnya', { exact: true }).click()
+    await page.getByRole('button', { name: 'Keluar', exact: true }).click()
+    await expect(page.getByLabel('Username', { exact: true })).toBeVisible()
+  }
+  const login = async (username: string) => {
+    await page.getByLabel('Username', { exact: true }).fill(username)
+    await page.getByLabel('Password', { exact: true }).fill('password')
+    await page.getByRole('button', { name: 'Masuk', exact: true }).click()
+  }
+
+  await expect(width).toHaveAttribute('aria-valuenow', '50')
+  await width.press('ArrowRight')
+  await height.press('End')
+  await expect(height).toHaveAttribute('aria-valuenow', '234')
+  await page.setViewportSize({ width: 1440, height: 480 })
+  await page.reload()
+  await expect(width).toHaveAttribute('aria-valuenow', '52')
+  await expect(height).toHaveAttribute('aria-valuenow', '124')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(height).toHaveAttribute('aria-valuenow', '234')
+
+  await logout()
+  await login('kasir-lain')
+  await expect(width).toHaveAttribute('aria-valuenow', '50')
+  await expect(height).toHaveAttribute('aria-valuenow', '72')
+  await width.press('ArrowLeft')
+  await height.press('ArrowDown')
+  await page.reload()
+  await expect(width).toHaveAttribute('aria-valuenow', '48')
+  await expect(height).toHaveAttribute('aria-valuenow', '60')
+
+  await logout()
+  await login('kasir')
+  await expect(width).toHaveAttribute('aria-valuenow', '52')
+  await expect(height).toHaveAttribute('aria-valuenow', '234')
 })
 
 test('transaksi berikutnya kembali menggunakan metode tunai', async ({ page }) => {

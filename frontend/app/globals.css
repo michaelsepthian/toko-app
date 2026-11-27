@@ -291,11 +291,13 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   height: 60px;
 }
 .pos-primary-nav {
-  display: flex;
-  align-items: center;
   background: var(--muted);
   padding: 5px;
   border-radius: 20px;
+}
+.pos-primary-nav-links {
+  display: flex;
+  align-items: center;
   gap: 3px;
 }
 .pos-primary-nav button {
@@ -557,21 +559,63 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   padding: 10px 12px;
 }
 .sale-total {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 6px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  container-type: inline-size;
+}
+.sale-total-divider {
+  grid-column: 1 / -1;
+  display: grid;
+  place-items: center;
+  min-height: 24px;
+  margin-block-start: -6px;
+  margin-block-end: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+}
+.sale-total-divider:is(:hover, :focus-visible, :active) {
+  border-color: var(--ring);
+  color: var(--primary);
+  background: var(--accent);
+}
+.sale-total-divider:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.sale-total-divider svg {
+  width: 20px;
+  height: 16px;
 }
 .sale-total > span {
+  max-inline-size: 40cqi;
   font-size: calc(clamp(22px, 4cqi, 28px) * var(--font-scale));
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
-.sale-total > strong {
-  font-size: calc(clamp(26px, 2.2vw, 34px) * var(--font-scale));
+.sale-total-amount {
+  container-type: inline-size;
+}
+.sale-total-amount > strong {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  min-height: var(--sale-total-height);
+  font-size: min(
+    calc(var(--sale-total-height) * 0.68 * var(--font-scale)),
+    calc(var(--sale-total-height) * 0.85),
+    calc(100cqi / (0.68 * var(--sale-total-characters)))
+  );
   font-weight: 850;
+  line-height: 1.1;
   white-space: nowrap;
   letter-spacing: -1.1px;
+  color: var(--foreground);
 }
 .sale-discounts {
   margin-bottom: 7px;
@@ -1321,25 +1365,10 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 .sale-cart {
   container-type: inline-size;
 }
-.sale-total {
-  flex-wrap: wrap;
-  row-gap: 0;
-}
-.sale-total > strong {
-  font-size: calc(clamp(34px, 9cqi, 64px) * var(--font-scale));
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: 1.2;
-}
 .sale-summary {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-.sale-total {
-  width: 100%;
-  margin-bottom: 0;
 }
 .sale-methods {
   width: 100%;
@@ -1764,9 +1793,6 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
 }
 .sale-summary {
   background: color-mix(in srgb, var(--muted) 65%, var(--card));
-}
-.sale-total > strong {
-  color: var(--foreground);
 }
 .sale-catalog-tools {
   display: flex;
@@ -2238,9 +2264,6 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   }
   .sale-total > span {
     font-size: calc(16px * var(--font-scale));
-  }
-  .sale-total > strong {
-    font-size: calc(27px * var(--font-scale));
   }
   .sale-payment-dialog {
     max-height: calc(100dvh - 24px);
@@ -3255,6 +3278,11 @@ html:has(.pos-app:is([data-view='products'], [data-view='history'], [data-view='
   .sale-page .sale-cart-body {
     min-height: 0;
     max-height: none;
+  }
+}
+@media (max-height: 540px) {
+  .sale-page .sale-layout {
+    min-height: 28rem;
   }
 }
 @media (max-width: 600px) {

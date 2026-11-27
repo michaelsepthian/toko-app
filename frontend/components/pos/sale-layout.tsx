@@ -1,16 +1,25 @@
 'use client'
 
-import { Children, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  Children,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { GripVertical } from 'lucide-react'
 
-const storageKey = 'toko:sale-panel-width'
+const widthStorageKey = 'toko:sale-panel-width'
 const initialWidth = 45
 const minimumPanel = 360
 const dividerWidth = 18
 const clamp = (value: number, minimum: number, maximum: number) =>
   Math.max(minimum, Math.min(maximum, value))
 
-export function SaleLayout({ children }: { children: ReactNode }) {
+export function SaleLayout({ userId, children }: { userId: number; children: ReactNode }) {
+  const storageKey = `${widthStorageKey}:${userId}`
   const panels = Children.toArray(children)
   const layout = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(initialWidth)
@@ -19,13 +28,18 @@ export function SaleLayout({ children }: { children: ReactNode }) {
   // Constrain the rendered split, not the saved preference, while space is tight.
   const panelWidth = clamp(width, limits.minimum, limits.maximum)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     try {
-      const saved = Number(localStorage.getItem(storageKey))
-      if (saved >= 20 && saved <= 80) setWidth(saved)
+      const saved = Number(
+        localStorage.getItem(storageKey) ?? localStorage.getItem(widthStorageKey),
+      )
+      setWidth(saved >= 20 && saved <= 80 ? saved : initialWidth)
     } catch {
       /* Tata letak tetap bisa dipakai saat penyimpanan browser tidak tersedia. */
     }
+  }, [storageKey])
+
+  useEffect(() => {
     const element = layout.current
     if (!element) return
     const measure = () => {

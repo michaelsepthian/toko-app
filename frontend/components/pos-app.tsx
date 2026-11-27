@@ -81,12 +81,12 @@ function Workspace({
       slot.toggleAttribute('data-pinned', slot.getBoundingClientRect().top <= top)
     const measure = () => {
       const { left, width } = slot.getBoundingClientRect()
-      const height = nav.offsetHeight
+      const height = Math.ceil(nav.getBoundingClientRect().height)
       slot.style.setProperty('--pos-nav-left', `${left}px`)
       slot.style.setProperty('--pos-nav-width', `${width}px`)
       slot.style.setProperty('--pos-nav-height', `${height}px`)
       slot.style.setProperty('--pos-nav-shift', `${left + (width - root.clientWidth) / 2}px`)
-      root.style.setProperty('--pos-nav-clearance', `${slot.offsetHeight + top * 2}px`)
+      root.style.setProperty('--pos-nav-clearance', `${height + top * 2}px`)
       update()
     }
     const observer = new ResizeObserver(measure)

@@ -244,6 +244,88 @@ for (const width of [390, 1440]) {
   })
 }
 
+for (const scale of [1, 1.5, 2, 2.5]) {
+  test(`label tab utama tetap utuh saat digulir pada skala ${scale}×`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 })
+    await page.addInitScript(
+      (value) => localStorage.setItem('toko:font-scale', String(value)),
+      scale,
+    )
+    await setup(page)
+    await page.locator('.pos-view-content').evaluate((node) => {
+      node.style.minHeight = '1600px'
+    })
+    const nav = page.getByRole('navigation', { name: 'Menu utama' })
+    const bar = nav.locator('.pos-primary-nav')
+    const tabs = ['Penjualan', 'Produk', 'Riwayat', 'Rencana Belanja'].map((name) =>
+      nav.getByRole('button', { name, exact: true }),
+    )
+    await tabs[1].click()
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+    await expect(bar).toHaveCSS('position', 'fixed')
+
+    for (const width of [320, 390, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 720 })
+      await expect(bar).toHaveCSS('position', 'fixed')
+      await expect
+        .poll(async () => {
+          const bounds = (await bar.boundingBox())!
+          const slot = (await nav.locator('.pos-primary-nav-slot').boundingBox())!
+          return Math.abs(bounds.width - slot.width)
+        })
+        .toBeLessThan(1)
+      for (const tab of tabs) {
+        await expect(tab).toBeInViewport({ ratio: 1 })
+        expect(
+          await tab.evaluate((button) => {
+            const label = button.querySelector<HTMLElement>('.pos-primary-nav-label')!
+            const textBounds = label.getBoundingClientRect()
+            const buttonBounds = button.getBoundingClientRect()
+            return (
+              getComputedStyle(label).whiteSpace === 'nowrap' &&
+              textBounds.left >= buttonBounds.left &&
+              textBounds.right <= buttonBounds.right &&
+              label.scrollWidth <= label.clientWidth + 1
+            )
+          }),
+        ).toBe(true)
+      }
+      const compact = await bar.evaluate(
+        (element) =>
+          element.querySelector('.pos-primary-nav-links')!.getBoundingClientRect().width <
+          25 * parseFloat(getComputedStyle(element).fontSize),
+      )
+      const rows = await Promise.all(tabs.map(async (tab) => (await tab.boundingBox())!.y))
+      expect(rows[1]).toBeCloseTo(rows[0])
+      expect(rows[3]).toBeCloseTo(rows[2])
+      if (scale > 1 && compact) expect(rows[2]).toBeGreaterThan(rows[0])
+      else expect(rows[2]).toBeCloseTo(rows[0])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      )
+      const bounds = (await bar.boundingBox())!
+      const bottom = bounds.y + bounds.height
+      await expect
+        .poll(() =>
+          page
+            .locator('.product-search-bar')
+            .evaluate((toolbar) => parseFloat(getComputedStyle(toolbar).top)),
+        )
+        .toBeGreaterThanOrEqual(bottom + 8)
+    }
+
+    await tabs[0].focus()
+    await page.keyboard.press('Tab')
+    await expect(tabs[1]).toBeFocused()
+    for (const tab of tabs.slice(2)) {
+      await tab.click()
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+      await expect(tab).toHaveAttribute('aria-current', 'page')
+      await expect(bar).toHaveCSS('position', 'fixed')
+    }
+  })
+}
+
 for (const width of [390, 1440]) {
   test(`pengaturan perangkat diedit melalui panel dan tersimpan lokal ${width}px`, async ({
     page,

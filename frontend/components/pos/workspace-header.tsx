@@ -224,24 +224,28 @@ export function WorkspaceHeader({
 
           <div ref={navigationRef} className="pos-primary-nav-slot">
             <div className="pos-primary-nav">
-              {primary.map((tab) => (
-                <Button
-                  key={tab.view}
-                  variant={view === tab.view ? 'default' : 'ghost'}
-                  aria-label={tab.title}
-                  aria-current={view === tab.view ? 'page' : undefined}
-                  onClick={() => onNavigate(tab.view)}
-                >
-                  <tab.icon />
-                  {tab.view === 'shopping' ? (
-                    <span>
-                      <span className="shopping-nav-prefix">Rencana </span>Belanja
+              <div className="pos-primary-nav-links">
+                {primary.map((tab) => (
+                  <Button
+                    key={tab.view}
+                    variant={view === tab.view ? 'default' : 'ghost'}
+                    aria-label={tab.title}
+                    aria-current={view === tab.view ? 'page' : undefined}
+                    onClick={() => onNavigate(tab.view)}
+                  >
+                    <tab.icon />
+                    <span className="pos-primary-nav-label">
+                      {tab.view === 'shopping' ? (
+                        <>
+                          <span className="shopping-nav-prefix">Rencana </span>Belanja
+                        </>
+                      ) : (
+                        tab.title
+                      )}
                     </span>
-                  ) : (
-                    tab.title
-                  )}
-                </Button>
-              ))}
+                  </Button>
+                ))}
+              </div>
             </div>
           </div>
         </nav>
