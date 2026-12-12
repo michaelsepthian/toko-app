@@ -227,6 +227,27 @@ func TestDailySummaryIntegration(t *testing.T) {
 		t.Fatal("latest prior allocation not used", withNewBudget, err)
 	}
 
+	t.Run("net income uses latest previous report and manual deductions", func(t *testing.T) {
+		shopping, debt := money(45000), money(10000)
+		current := service.DailySummaryInput{
+			VersiPerhitungan: 3, IdempotencyKey: "00000000-0000-4000-8000-000000000113",
+			Tanggal: input.Tanggal, HashSumber: withNewBudget.HashSumber, NamaToko: input.NamaToko,
+			BelanjaHarian: &shopping, PotonganHutang: &debt,
+		}
+		report, err := svc.SaveDailySummary(ctx, user, current)
+		if err != nil || !report.SisaKas.Equal(money(265000)) {
+			t.Fatal("wrong net income", report.SisaKas, err)
+		}
+		next, err := svc.PreviewDailySummary(ctx, "2026-02-12")
+		if err != nil || !next.BersihKemarin.Equal(report.SisaKas) {
+			t.Fatal("wrong carried income", next.BersihKemarin, err)
+		}
+		email, err := service.BuildDailySummaryEmail(report)
+		if err != nil || !strings.Contains(email.HTML, "Rp 265.000") || !strings.Contains(email.Text, "Potongan hutang: Rp 10.000") {
+			t.Fatal("wrong net income email", err)
+		}
+	})
+
 	if err := db.Model(&qris).Update("nama", "QRIS renamed").Error; err != nil {
 		t.Fatal(err)
 	}

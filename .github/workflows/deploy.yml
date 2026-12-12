@@ -3,13 +3,6 @@ name: Deploy master to VPS
 on:
   push:
     branches: [master]
-    paths:
-      - 'backend/**'
-      - 'frontend/**'
-      - 'database/**'
-      - 'deploy/**'
-      - 'compose*.yaml'
-      - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
 permissions:

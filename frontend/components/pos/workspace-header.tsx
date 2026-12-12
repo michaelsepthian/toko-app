@@ -18,6 +18,7 @@ import {
   WalletCards,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DropdownLayer } from '@/components/ui/dropdown-layer'
 import type { DeviceSettings } from '@/lib/hardware'
 import type { User } from '@/lib/types'
 
@@ -146,7 +147,7 @@ export function WorkspaceHeader({
                   <Menu />
                   <span className="sr-only">Menu lainnya</span>
                 </summary>
-                <div className="pos-more-menu">
+                <DropdownLayer className="pos-more-menu">
                   <p className="pos-user-label">
                     {user.username ?? user.nama} · {owner ? 'Pemilik' : 'Kasir'}
                   </p>
@@ -217,7 +218,7 @@ export function WorkspaceHeader({
                     <LogOut />
                     Keluar
                   </Button>
-                </div>
+                </DropdownLayer>
               </details>
             </div>
           </div>

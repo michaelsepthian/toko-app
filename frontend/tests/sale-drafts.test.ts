@@ -312,7 +312,7 @@ test('confirmed main payment clears its cart while retaining the main tab and pa
   assert.deepEqual(completed.drafts[1], state.drafts[1])
 })
 
-test('income dates remain independent per cart, survive reload, and reset after confirmed payment', () => {
+test('income dates remain independent per cart and survive reload and confirmed payment', () => {
   let state = updateSaleDraft(emptySaleDrafts(), 0, { cart: [line], incomeDate: '2026-10-29' })
   state = addSaleDraft(state)
   state = updateSaleDraft(state, 1, { cart: [line], incomeDate: '2026-10-30' })
@@ -320,7 +320,7 @@ test('income dates remain independent per cart, survive reload, and reset after 
   assert.equal(restored.drafts[0].incomeDate, '2026-10-29')
   assert.equal(restored.drafts[1].incomeDate, '2026-10-30')
   const completed = completeSaleDraft(restored, restored.drafts[0].id)
-  assert.equal(completed.drafts[0].incomeDate, '')
+  assert.equal(completed.drafts[0].incomeDate, '2026-10-29')
   assert.equal(completed.drafts[1].incomeDate, '2026-10-30')
   assert.throws(() =>
     parseSaleDrafts(JSON.stringify(updateSaleDraft(state, 0, { incomeDate: '2026-02-31' }))),

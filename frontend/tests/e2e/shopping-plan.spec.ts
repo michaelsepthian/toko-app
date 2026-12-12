@@ -184,6 +184,32 @@ async function select(page: Page, label: string, value: string) {
   await page.getByRole('option', { name: value, exact: true }).click()
 }
 
+test('kalender bisa diciutkan dan daftar tanggal terpilih tetap bisa digunakan', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await setup(page)
+  const summary = page.locator('.shopping-calendar summary')
+  const selectedDate = page.locator('.shopping-calendar-day[aria-pressed="true"]')
+  const listDate = page.locator('#shopping-selected-title')
+  const dateLabel = await listDate.innerText()
+  const checkbox = page.getByRole('checkbox', { name: 'Sudah dibeli: Gula Pasir' })
+
+  await expect(selectedDate).toBeVisible()
+  await summary.click()
+  await expect(selectedDate).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Bulan berikutnya' })).toBeHidden()
+  await expect(listDate).toHaveText(dateLabel)
+
+  await checkbox.click()
+  await expect(checkbox).toBeChecked()
+  await expect(selectedDate).toBeHidden()
+
+  await summary.press('Enter')
+  await expect(selectedDate).toBeVisible()
+  await expect(listDate).toHaveText(dateLabel)
+})
+
 test('kalender bulanan, bulk produk/lainnya, jumlah opsional dan checklist tanpa transaksi', async ({
   page,
 }) => {

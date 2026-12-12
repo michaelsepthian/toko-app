@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Check,
   CheckCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
+import { DropdownLayer } from '@/components/ui/dropdown-layer'
 import { ResponsivePanel, useConfirmation } from '@/components/ui/responsive-panel'
 import { useContentMotion } from '@/lib/ui-interactions'
 import { useNotice } from '@/lib/use-notice'
@@ -512,39 +514,38 @@ export function ShoppingPlan({
         </Button>
       </div>
 
-      <section
-        className="shopping-calendar shopping-panel"
-        aria-label="Kalender belanja"
-        aria-busy={calendarLoading}
-      >
-        <div className="shopping-calendar-heading">
-          <div>
+      <details className="shopping-calendar shopping-panel" aria-busy={calendarLoading} open>
+        <summary className="shopping-calendar-heading">
+          <span>
             <span className="shopping-eyebrow">KALENDER BELANJA</span>
-            <h2>{shoppingDateLabel(`${month}-01`, true)}</h2>
-          </div>
-          <div className="shopping-calendar-controls">
-            <Button variant="outline" disabled={mutationLocked} onClick={() => chooseDate(today)}>
-              Hari ini
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Bulan sebelumnya"
-              disabled={mutationLocked || month <= '0001-01'}
-              onClick={() => chooseDate(shiftShoppingMonth(month, -1))}
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Bulan berikutnya"
-              disabled={mutationLocked || month >= '9999-12'}
-              onClick={() => chooseDate(shiftShoppingMonth(month, 1))}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
+            <span className="shopping-calendar-month">
+              {shoppingDateLabel(`${month}-01`, true)}
+            </span>
+          </span>
+          <ChevronDown className="shopping-calendar-chevron size-5 shrink-0" aria-hidden="true" />
+        </summary>
+        <div className="shopping-calendar-controls">
+          <Button variant="outline" disabled={mutationLocked} onClick={() => chooseDate(today)}>
+            Hari ini
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Bulan sebelumnya"
+            disabled={mutationLocked || month <= '0001-01'}
+            onClick={() => chooseDate(shiftShoppingMonth(month, -1))}
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Bulan berikutnya"
+            disabled={mutationLocked || month >= '9999-12'}
+            onClick={() => chooseDate(shiftShoppingMonth(month, 1))}
+          >
+            <ChevronRight />
+          </Button>
         </div>
         <ErrorBox>{calendarError}</ErrorBox>
         <div className="shopping-calendar-weekdays" aria-hidden="true">
@@ -602,7 +603,7 @@ export function ShoppingPlan({
           </span>
           <span className="shopping-calendar-hint">Pilih tanggal untuk mengatur belanjaan</span>
         </div>
-      </section>
+      </details>
 
       <section className="shopping-selected-day" aria-labelledby="shopping-selected-title">
         <div>
@@ -938,7 +939,7 @@ export function ShoppingPlan({
                             <summary aria-label={`Aksi ${item.nama_barang}`}>
                               <MoreHorizontal className="size-5" />
                             </summary>
-                            <div>
+                            <DropdownLayer className="shopping-item-popup">
                               <button
                                 type="button"
                                 disabled={mutationLocked}
@@ -974,7 +975,7 @@ export function ShoppingPlan({
                                 <Trash2 />
                                 Hapus
                               </button>
-                            </div>
+                            </DropdownLayer>
                           </details>
                         )}
                       </li>

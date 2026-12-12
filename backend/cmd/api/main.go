@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -37,10 +38,20 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	defer pool.Close()
-	server := &http.Server{Addr: cfg.HTTPAddr, Handler: httpapi.New(cfg, &repository.Store{DB: db}),
-		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second,
-		WriteTimeout: 25 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 16}
+	defer func(pool *sql.DB) {
+		err := pool.Close()
+		if err != nil {
+
+		}
+	}(pool)
+	server := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           httpapi.New(cfg, &repository.Store{DB: db}),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       20 * time.Second,
+		WriteTimeout:      25 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 16}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	done := make(chan error, 1)

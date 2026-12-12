@@ -110,7 +110,7 @@ export function ProductTable({
       tabIndex={0}
       style={{ '--product-name-width': `${preferences.nameWidth}px` } as CSSProperties}
     >
-      <table className="product-table" aria-label={label}>
+      <table className="product-table" role="table" aria-label={label}>
         <thead>
           <tr>
             <th scope="col">
@@ -182,7 +182,7 @@ export function ProductTable({
             )}
           </tr>
         </thead>
-        <tbody>{rows}</tbody>
+        <tbody role="rowgroup">{rows}</tbody>
       </table>
       {footer}
     </div>

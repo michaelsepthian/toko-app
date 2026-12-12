@@ -25,11 +25,14 @@ import { ProductLoading } from './product-loading'
 import { getPriceUpdate, ProductRow, type PriceDraft, type PriceUpdate } from './product-row'
 import { ProductColumnOptions, ProductTable, useProductTablePreferences } from './product-table'
 
-type ProductPanel = { kind: 'add' } | { kind: 'edit'; product: Product }
+type ProductPanel =
+  | { kind: 'add' }
+  | { kind: 'edit'; product: Product; location: ProductTableLocation }
 type DraftEntry = { product: Product; stock?: ProductStock; draft: PriceDraft; update: PriceUpdate }
 export type ProductReviews = Map<number, { product: Product; checked: boolean }>
 export type ProductDraftStatus = { count: number; saving: boolean }
 type ProductTableLocation = 'catalog' | 'review'
+const markupDefaults = { catalog: defaultMarkup, review: defaultMarkup }
 
 export function Products({
   data,
@@ -51,8 +54,8 @@ export function Products({
   loading?: boolean
 }) {
   const [query, setQuery] = useState('')
-  const [markup, setMarkup] = useState(defaultMarkup)
-  const [markupInput, setMarkupInput] = useState(defaultMarkup)
+  const [markup, setMarkup] = useState(markupDefaults)
+  const [markupInput, setMarkupInput] = useState(markupDefaults)
   const [panel, setPanel] = useState<ProductPanel>({ kind: 'add' })
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -85,6 +88,7 @@ export function Products({
   const canFinishReview = [...reviewing.keys()].every((id) => reviews.get(id)?.checked)
   loading = loading || catalog.loading
   const storageKey = `toko:product-markup:${userID}`
+  const reviewStorageKey = `toko:product-review-markup:${userID}`
 
   useLayoutEffect(() => {
     onDraftStatus({ count: dirtyCount, saving: priceSaving })
@@ -93,24 +97,53 @@ export function Products({
   useEffect(() => {
     if (!owner) return
     try {
-      const stored = localStorage.getItem(storageKey)
-      const value = stored && validMarkup(stored) ? stored : defaultMarkup
-      setMarkup(value)
-      setMarkupInput(value)
+      const catalog = localStorage.getItem(storageKey)
+      const review = localStorage.getItem(reviewStorageKey)
+      const values = {
+        catalog: catalog && validMarkup(catalog) ? catalog : defaultMarkup,
+        review: review && validMarkup(review) ? review : defaultMarkup,
+      }
+      setMarkup(values)
+      setMarkupInput(values)
     } catch {
       /* The table can use the default when storage is unavailable. */
     }
-  }, [owner, storageKey])
+  }, [owner, reviewStorageKey, storageKey])
 
-  function applyMarkup() {
-    if (!validMarkup(markupInput)) return
-    setMarkup(markupInput)
-    setNotice(`Acuan ${formatMarkup(markupInput)} diterapkan pada hasil pencarian.`)
+  function applyMarkup(location: ProductTableLocation) {
+    const value = markupInput[location]
+    if (!validMarkup(value)) return
+    setMarkup((current) => ({ ...current, [location]: value }))
+    const scope = location === 'catalog' ? 'daftar produk' : 'daftar pemeriksaan'
+    setNotice(`Acuan ${formatMarkup(value)} diterapkan pada ${scope}.`)
     try {
-      localStorage.setItem(storageKey, markupInput)
+      localStorage.setItem(location === 'catalog' ? storageKey : reviewStorageKey, value)
     } catch {
       /* The current page still uses the applied value. */
     }
+  }
+
+  function renderMarkupControls(location: ProductTableLocation) {
+    const isCatalog = location === 'catalog'
+    const value = markupInput[location]
+    return (
+      <form
+        className={isCatalog ? 'product-markup-controls' : 'product-markup-controls mb-3'}
+        onSubmit={(event) => {
+          event.preventDefault()
+          applyMarkup(location)
+        }}
+      >
+        <MarkupField
+          label={isCatalog ? 'Acuan markup semua produk (%)' : 'Acuan markup pemeriksaan (%)'}
+          value={value}
+          onChange={(value) => setMarkupInput((current) => ({ ...current, [location]: value }))}
+        />
+        <Button type="submit" disabled={!validMarkup(value)}>
+          {isCatalog ? 'Terapkan ke Daftar Produk' : 'Terapkan ke Pemeriksaan'}
+        </Button>
+      </form>
+    )
   }
 
   const selected = panel.kind === 'add' ? undefined : panel.product
@@ -211,7 +244,7 @@ export function Products({
         stockError={!!stocks.error}
         unit={data.units.find((item) => item.id === product.satuan_id)?.nama}
         owner={owner}
-        markup={markup}
+        markup={markup[location]}
         draft={entry?.draft}
         dirty={dirty}
         showStock={preferences.showStock}
@@ -233,7 +266,7 @@ export function Products({
           if (entry) void savePrices(product, entry)
         }}
         onEdit={() => {
-          setPanel({ kind: 'edit', product })
+          setPanel({ kind: 'edit', product, location })
           setOpen(true)
         }}
       />
@@ -290,7 +323,7 @@ export function Products({
           stock={selectedStock ?? selectedDraft?.stock}
           priceUpdate={selectedDraft?.update}
           data={data}
-          markup={markup}
+          markup={markup[panel.kind === 'edit' ? panel.location : 'catalog']}
           busy={busy}
           setBusy={setBusy}
           onSaved={(result) => {
@@ -333,20 +366,7 @@ export function Products({
         </div>
         <div className="product-display-options">
           <ProductColumnOptions preferences={preferences} onChange={setPreferences} />
-          {owner && (
-            <form
-              className="product-markup-controls"
-              onSubmit={(event) => {
-                event.preventDefault()
-                applyMarkup()
-              }}
-            >
-              <MarkupField value={markupInput} onChange={setMarkupInput} />
-              <Button type="submit" disabled={!validMarkup(markupInput)}>
-                Terapkan Acuan
-              </Button>
-            </form>
-          )}
+          {owner && renderMarkupControls('catalog')}
         </div>
         {!!reviewing.size && (
           <div className="mb-4">
@@ -354,6 +374,7 @@ export function Products({
               title="Produk untuk Diperiksa"
               subtitle={`${[...reviewing.keys()].filter((id) => reviews.get(id)?.checked).length} dari ${reviewing.size} produk diperiksa${dirtyCount ? ` · ${dirtyCount} perubahan harga belum disimpan` : ''}`}
             >
+              {renderMarkupControls('review')}
               <ProductTable
                 label="Tabel produk untuk diperiksa"
                 owner={owner}

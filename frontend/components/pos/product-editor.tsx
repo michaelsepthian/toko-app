@@ -251,15 +251,17 @@ export function ProductEditor({
 }
 
 export function MarkupField({
+  label = 'Acuan markup (%)',
   value,
   onChange,
 }: {
+  label?: string
   value: string
   onChange: (value: string) => void
 }) {
   return (
     <ProductDecimalField
-      label="Acuan markup (%)"
+      label={label}
       value={value}
       onChange={onChange}
       places={2}

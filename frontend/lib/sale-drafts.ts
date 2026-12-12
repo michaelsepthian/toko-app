@@ -138,7 +138,6 @@ export function completeSaleDraft(state: SaleDrafts, id: number): SaleDrafts {
         paid: '',
         reference: '',
         methodID: null,
-        incomeDate: '',
       }),
       active: 0,
     }

@@ -12,6 +12,7 @@ import (
 type DailySummaryRepository struct{ db *gorm.DB }
 
 type DailyRow struct {
+	BersihKemarin       decimal.Decimal
 	RincianPembelian    json.RawMessage
 	AlokasiSebelumnya   decimal.Decimal
 	AlokasiSebelumnyaID *int64
@@ -38,7 +39,7 @@ func (s DailySummaryRepository) DailyRows(start, end time.Time) ([]DailyRow, err
  LEFT JOIN public.metode_pembayaran m ON m.id=p.metode_pembayaran_id
  WHERE c.tanggal=? AND c.status IN('TERBUKA','SELESAI')
  ), alokasi AS (
- SELECT id,belanja_besok FROM public.ringkasan_harian WHERE tanggal=? ORDER BY id DESC LIMIT 1
+ SELECT id,belanja_besok,sisa_kas FROM public.ringkasan_harian WHERE tanggal=? ORDER BY id DESC LIMIT 1
  ), harian AS (
  SELECT 'PENJUALAN' AS sumber,m.id AS metode_pembayaran_id,m.nama,m.jenis,
  count(*) FILTER(WHERE p.status='SELESAI') AS jumlah_selesai,
@@ -54,6 +55,7 @@ func (s DailySummaryRepository) DailyRows(start, end time.Time) ([]DailyRow, err
  SELECT 'PEMBELIAN',0,'Semua pembelian','LAINNYA',count(*),0,coalesce(sum(total),0),0,0,max(updated_at),
  coalesce(sum(total) FILTER(WHERE belum_dirinci),0) FROM belanja
  ) SELECT harian.*,statement_timestamp() AS dihitung_pada,
+ coalesce((SELECT sisa_kas FROM alokasi),0) AS bersih_kemarin,
  (SELECT id FROM alokasi) AS alokasi_sebelumnya_id,
  coalesce((SELECT belanja_besok FROM alokasi),0) AS alokasi_sebelumnya,
  (SELECT coalesce(jsonb_agg(jsonb_build_object(

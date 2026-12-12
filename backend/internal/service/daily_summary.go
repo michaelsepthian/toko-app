@@ -52,11 +52,12 @@ func SummaryDay(value string, now time.Time) (time.Time, time.Time, error) {
 // Satu statement membuat penjualan dan pembelian memakai snapshot database yang sama.
 func dailySnapshot(store *repository.Store, start, end time.Time) (DailySnapshot, error) {
 	rows, err := store.DailySummaries().DailyRows(start, end)
-	result := DailySnapshot{Versi: 2, Tanggal: start.Format("2006-01-02"), Metode: []DailyPayment{}, Pembelian: []DailyPurchase{}}
+	result := DailySnapshot{Versi: 3, Tanggal: start.Format("2006-01-02"), Metode: []DailyPayment{}, Pembelian: []DailyPurchase{}}
 	if err != nil {
 		return result, err
 	}
 	if len(rows) > 0 {
+		result.BersihKemarin = rows[0].BersihKemarin
 		result.AlokasiSebelumnya = rows[0].AlokasiSebelumnya
 		result.AlokasiSebelumnyaID = rows[0].AlokasiSebelumnyaID
 		if err := json.Unmarshal(rows[0].RincianPembelian, &result.Pembelian); err != nil {
@@ -95,6 +96,7 @@ func dailySnapshot(store *repository.Store, start, end time.Time) (DailySnapshot
 	result.TotalSebelumPembatalan = result.TotalSelesai.Add(result.TotalBatal)
 	result.TotalBersih = result.TotalSelesai.Sub(result.BiayaToko)
 	result.SelisihBelanja = result.AlokasiSebelumnya.Sub(result.TotalPembelian)
+	// ID laporan sebelumnya juga mengikat sisa kasnya karena snapshot tersimpan tetap.
 	result.HashSumber = digest(struct {
 		Tanggal   string
 		Rows      []source
@@ -113,6 +115,8 @@ func (s *DailySummaryService) PreviewDailySummary(ctx context.Context, date stri
 }
 
 type DailySummaryInput struct {
+	BelanjaHarian    *decimal.Decimal `json:"belanja_harian,omitempty"`
+	PotonganHutang   *decimal.Decimal `json:"potongan_hutang,omitempty"`
 	VersiPerhitungan int              `json:"versi_perhitungan,omitempty"`
 	IdempotencyKey   string           `json:"idempotency_key"`
 	Tanggal          string           `json:"tanggal"`
@@ -128,7 +132,13 @@ func (in DailySummaryInput) validate() error {
 	if !summaryUUID.MatchString(in.IdempotencyKey) || len(in.HashSumber) != 64 || strings.TrimSpace(in.NamaToko) == "" || len(in.NamaToko) > 150 || len(in.Catatan) > 5000 {
 		return apperror.Invalid("Identitas laporan, nama toko, atau catatan tidak valid")
 	}
-	if in.KasAktual == nil || !Money(*in.KasAktual) || !Money(in.BelanjaBesok) {
+	if in.VersiPerhitungan == 3 {
+		for _, amount := range []*decimal.Decimal{in.BelanjaHarian, in.PotonganHutang} {
+			if amount != nil && !Money(*amount) {
+				return apperror.Invalid("Uang belanja dan potongan hutang harus bernilai positif atau nol (maksimal 2 desimal)")
+			}
+		}
+	} else if in.KasAktual == nil || !Money(*in.KasAktual) || !Money(in.BelanjaBesok) {
 		return apperror.Invalid("Isi total uang yang dihitung dan nominal alokasi yang valid (maksimal 2 desimal)")
 	}
 	if in.EmailTujuan != "" {
@@ -145,6 +155,10 @@ func ReconcileCash(snapshot DailySnapshot, actual, budget decimal.Decimal) (expe
 	totalActual = actual
 	return expected, totalActual.Sub(totalExpected), actual.Sub(budget), totalExpected, totalActual
 }
+func dailyNetIncome(snapshot DailySnapshot, shopping, debt decimal.Decimal) decimal.Decimal {
+	return snapshot.TotalSelesai.Add(snapshot.BersihKemarin).Sub(shopping).Sub(debt)
+}
+
 func (s *DailySummaryService) SaveDailySummary(ctx context.Context, user model.Pengguna, in DailySummaryInput) (model.RingkasanHarian, error) {
 	var record model.RingkasanHarian
 	if err := in.validate(); err != nil {
@@ -170,7 +184,7 @@ func (s *DailySummaryService) SaveDailySummary(ctx context.Context, user model.P
 		if !repository.IsNotFound(found) {
 			return found
 		}
-		if in.VersiPerhitungan != 2 {
+		if in.VersiPerhitungan != 2 && in.VersiPerhitungan != 3 {
 			return apperror.Invalid("Perhitungan ringkasan diperbarui. Muat ulang halaman sebelum menyimpan")
 		}
 		snapshot, err := dailySnapshot(tx, start, end)
@@ -180,7 +194,24 @@ func (s *DailySummaryService) SaveDailySummary(ctx context.Context, user model.P
 		if snapshot.HashSumber != in.HashSumber {
 			return apperror.Conflict("Data transaksi berubah. Muat ulang ringkasan sebelum menyimpan")
 		}
-		expected, difference, remaining, totalExpected, totalActual := ReconcileCash(snapshot, *in.KasAktual, in.BelanjaBesok)
+		var actual, budget, expected, difference, remaining, totalExpected, totalActual decimal.Decimal
+		if in.VersiPerhitungan == 3 {
+			if in.BelanjaHarian != nil {
+				snapshot.BelanjaHarian = *in.BelanjaHarian
+			}
+			if in.PotonganHutang != nil {
+				snapshot.PotonganHutang = *in.PotonganHutang
+			}
+			remaining = dailyNetIncome(snapshot, snapshot.BelanjaHarian, snapshot.PotonganHutang)
+			if remaining.Abs().GreaterThan(maxMoney) {
+				return apperror.Invalid("Pendapatan bersih melebihi batas nominal laporan")
+			}
+			expected, totalExpected = remaining, remaining
+		} else {
+			snapshot.Versi = 2
+			actual, budget = *in.KasAktual, in.BelanjaBesok
+			expected, difference, remaining, totalExpected, totalActual = ReconcileCash(snapshot, actual, budget)
+		}
 		raw, err := json.Marshal(snapshot)
 		if err != nil {
 			return err
@@ -189,7 +220,7 @@ func (s *DailySummaryService) SaveDailySummary(ctx context.Context, user model.P
 		if in.EmailTujuan != "" {
 			email = &in.EmailTujuan
 		}
-		record = model.RingkasanHarian{IdempotencyKey: in.IdempotencyKey, RequestHash: requestHash, Tanggal: model.ReportDate(snapshot.Tanggal), PenggunaID: user.ID, NamaPencatat: user.Nama, NamaToko: strings.TrimSpace(in.NamaToko), EmailTujuan: email, KasAktual: *in.KasAktual, BelanjaBesok: in.BelanjaBesok, KasSeharusnya: expected, TotalDanaSeharusnya: totalExpected, TotalDanaAktual: totalActual, SelisihKas: difference, SisaKas: remaining, Catatan: strings.TrimSpace(in.Catatan), Snapshot: raw}
+		record = model.RingkasanHarian{IdempotencyKey: in.IdempotencyKey, RequestHash: requestHash, Tanggal: model.ReportDate(snapshot.Tanggal), PenggunaID: user.ID, NamaPencatat: user.Nama, NamaToko: strings.TrimSpace(in.NamaToko), EmailTujuan: email, KasAktual: actual, BelanjaBesok: budget, KasSeharusnya: expected, TotalDanaSeharusnya: totalExpected, TotalDanaAktual: totalActual, SelisihKas: difference, SisaKas: remaining, Catatan: strings.TrimSpace(in.Catatan), Snapshot: raw}
 		return tx.DailySummaries().CreateDailySummary(&record)
 	})
 	return record, err

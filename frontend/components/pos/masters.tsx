@@ -12,6 +12,7 @@ import { BusyButton } from '@/components/ui/busy-button'
 import { ResponsivePanel } from '@/components/ui/responsive-panel'
 import { api, message } from '@/lib/api'
 import { useNotice } from '@/lib/use-notice'
+import Decimal from 'decimal.js'
 import type { Data, Payment, Source, User } from '@/lib/types'
 import { money, validNumber } from '@/lib/pos'
 import { ErrorBox, Field, inputClass, Panel, RupiahField } from './common'
@@ -287,6 +288,7 @@ function Payments({ data, refresh }: Props) {
     nama: '',
     jenis: 'CASH',
     tarif_persen: '',
+    batas_tarif_persen: '',
     tarif_tetap: '',
     penanggung_biaya: 'TOKO',
     untuk_penjualan: true,
@@ -335,6 +337,7 @@ function Payments({ data, refresh }: Props) {
                   nama: row.nama,
                   jenis: row.jenis,
                   tarif_persen: row.tarif_persen,
+                  batas_tarif_persen: row.batas_tarif_persen ?? '',
                   tarif_tetap: row.tarif_tetap,
                   penanggung_biaya: row.penanggung_biaya,
                   untuk_penjualan: row.untuk_penjualan,
@@ -346,7 +349,11 @@ function Payments({ data, refresh }: Props) {
               <span>
                 <strong>{row.nama}</strong>
                 <span className="block text-sm text-muted-foreground">
-                  {row.jenis} · {row.tarif_persen}% + {money(row.tarif_tetap)}
+                  {row.jenis} · {row.tarif_persen}%
+                  {new Decimal(row.batas_tarif_persen || 0).gt(0) &&
+                    ` di atas ${money(row.batas_tarif_persen)}`}
+                  {' + '}
+                  {money(row.tarif_tetap)}
                 </span>
                 <span className="block text-xs">
                   {row.untuk_penjualan ? 'Penjualan ' : ''}
@@ -377,6 +384,7 @@ function Payments({ data, refresh }: Props) {
               await api(`/metode-pembayaran${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', {
                 ...form,
                 tarif_persen: form.tarif_persen || '0',
+                batas_tarif_persen: form.batas_tarif_persen || '0',
                 tarif_tetap: form.tarif_tetap || '0',
               })
               await refresh()
@@ -415,6 +423,15 @@ function Payments({ data, refresh }: Props) {
               type="decimal"
               onChange={(tarif_persen) => setForm({ ...form, tarif_persen })}
             />
+            <RupiahField
+              label="Batas tarif persen (Rp)"
+              value={form.batas_tarif_persen ?? ''}
+              onChange={(batas_tarif_persen) => setForm({ ...form, batas_tarif_persen })}
+            />
+            <p className="text-sm text-muted-foreground">
+              Tarif persen berlaku jika total setelah diskon melebihi batas ini. Isi 0 atau
+              kosongkan untuk memberlakukan tarif persen pada semua nominal.
+            </p>
             <RupiahField
               label="Tarif tetap (Rp)"
               value={form.tarif_tetap}

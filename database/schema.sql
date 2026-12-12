@@ -97,6 +97,7 @@ create table public.metode_pembayaran (
     id bigint generated always as identity primary key,
     nama text not null unique check (btrim(nama) <> ''),
     jenis text not null default 'LAINNYA' check (jenis in ('CASH', 'QRIS', 'DEBIT', 'TRANSFER', 'LAINNYA')),
+    batas_tarif_persen numeric(18,2) not null default 0 check (batas_tarif_persen >= 0),
     tarif_persen numeric(7,4) not null default 0 check (tarif_persen between 0 and 100),
     tarif_tetap numeric(18,2) not null default 0 check (tarif_tetap >= 0),
     penanggung_biaya text not null default 'TOKO'
@@ -123,6 +124,7 @@ create table public.penjualan (
     subtotal_barang numeric(18,2) not null default 0 check (subtotal_barang >= 0),
     diskon_transaksi numeric(18,2) not null default 0 check (diskon_transaksi >= 0),
     total_belanja numeric(18,2) not null default 0 check (total_belanja >= 0),
+    batas_tarif_persen numeric(18,2) not null default 0 check (batas_tarif_persen >= 0),
     tarif_persen numeric(7,4) not null default 0 check (tarif_persen between 0 and 100),
     tarif_tetap numeric(18,2) not null default 0 check (tarif_tetap >= 0),
     penanggung_biaya text not null default 'TOKO'
@@ -171,6 +173,7 @@ create table public.pembelian (
     subtotal_barang numeric(18,2) not null default 0 check (subtotal_barang >= 0),
     diskon_transaksi numeric(18,2) not null default 0 check (diskon_transaksi >= 0),
     total_belanja numeric(18,2) not null default 0 check (total_belanja >= 0),
+    batas_tarif_persen numeric(18,2) not null default 0 check (batas_tarif_persen >= 0),
     tarif_persen numeric(7,4) not null default 0 check (tarif_persen between 0 and 100),
     tarif_tetap numeric(18,2) not null default 0 check (tarif_tetap >= 0),
     biaya_pembayaran numeric(18,2) not null default 0 check (biaya_pembayaran >= 0),
@@ -292,6 +295,7 @@ begin
     end if;
 
     if v_salin_tarif then
+        new.batas_tarif_persen := v_metode.batas_tarif_persen;
         new.tarif_persen := v_metode.tarif_persen;
         new.tarif_tetap := v_metode.tarif_tetap;
         if TG_TABLE_NAME = 'penjualan' then
@@ -299,6 +303,7 @@ begin
         end if;
     elsif TG_OP = 'UPDATE' then
         -- Snapshot tidak boleh diedit langsung jika metode tetap sama.
+        new.batas_tarif_persen := old.batas_tarif_persen;
         new.tarif_persen := old.tarif_persen;
         new.tarif_tetap := old.tarif_tetap;
         if TG_TABLE_NAME = 'penjualan' then
@@ -307,7 +312,9 @@ begin
     end if;
 
     new.total_belanja := new.subtotal_barang - new.diskon_transaksi;
-    new.biaya_pembayaran := round(new.total_belanja * new.tarif_persen / 100 + new.tarif_tetap, 0);
+    new.biaya_pembayaran := round(new.tarif_tetap +
+        case when new.total_belanja > new.batas_tarif_persen
+            then new.total_belanja * new.tarif_persen / 100 else 0 end, 0);
 
     if TG_TABLE_NAME = 'penjualan' then
         new.total_tagihan := new.total_belanja

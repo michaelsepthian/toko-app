@@ -15,6 +15,16 @@
 <tr><td style="padding:12px 10px;font-weight:bold">Total semua metode</td><td style="text-align:right;padding:12px 10px;font-weight:bold">{{money .Snapshot.TotalSelesai}}</td><td style="text-align:right;padding:12px 10px">{{money .Snapshot.TotalBatal}}</td></tr>
 </tbody></table>
 <p style="font-size:13px;color:#5c6b7c">Tunai: {{money .Snapshot.TotalCash}} · Non-tunai: {{money .Snapshot.TotalNonCash}}</p></td></tr>
+{{if ge .Snapshot.Versi 3}}
+<tr><td style="padding:16px 30px"><h2 style="margin:0 0 12px;font-size:18px">Ringkasan pendapatan harian</h2>
+<table style="width:100%;font-size:14px">
+<tr><td>Total pendapatan hari ini</td><td style="text-align:right">{{money .Snapshot.TotalSelesai}}</td></tr>
+<tr><td>+ Pendapatan bersih kemarin</td><td style="text-align:right">{{money .Snapshot.BersihKemarin}}</td></tr>
+<tr><td>− Uang belanja harian</td><td style="text-align:right">{{money .Snapshot.BelanjaHarian}}</td></tr>
+<tr><td>− Potongan hutang</td><td style="text-align:right">{{money .Snapshot.PotonganHutang}}</td></tr>
+<tr style="background:#e9f6f3;font-weight:bold"><td style="padding:12px 8px">Pendapatan bersih</td><td style="text-align:right;padding:12px 8px">{{money .Record.SisaKas}}</td></tr>
+</table></td></tr>
+{{else}}
 {{if ge .Snapshot.Versi 2}}
 <tr><td style="padding:16px 30px"><h2 style="margin:0 0 12px;font-size:18px">Belanja toko hari ini</h2>
 <table style="width:100%;font-size:14px"><tr><td>Alokasi belanja dari kemarin</td><td style="text-align:right">{{money .Snapshot.AlokasiSebelumnya}}</td></tr><tr><td>Total belanja semua metode</td><td style="text-align:right">{{money .Snapshot.TotalPembelian}}</td></tr><tr><td>Sisa / kekurangan anggaran</td><td style="text-align:right">{{money .Snapshot.SelisihBelanja}}</td></tr></table>
@@ -30,6 +40,7 @@
 <tr><td style="padding:8px 0">Selisih aktual − seharusnya</td><td style="text-align:right">{{money .Record.SelisihKas}}</td></tr>
 </table></td></tr>
 <tr><td style="padding:10px 30px 24px"><table role="presentation" style="width:100%;background:#e9f6f3;border-collapse:collapse"><tr><td style="padding:16px"><strong>Alokasi belanja toko besok</strong><p style="margin:5px 0">{{money .Record.BelanjaBesok}}</p><span style="color:#5c6b7c;font-size:12px">Alokasi ini belum menjadi pembelian hari ini.</span></td></tr><tr><td style="padding:0 16px 16px"><strong>Uang diterima sesungguhnya setelah alokasi: {{money .Record.SisaKas}}</strong></td></tr></table></td></tr>
+{{end}}
 {{if .Record.Catatan}}<tr><td style="padding:0 30px 20px"><strong>Catatan</strong><p style="margin:6px 0;white-space:pre-wrap;font-size:14px">{{.Record.Catatan}}</p></td></tr>{{end}}
 <tr><td style="padding:20px 30px;border-top:1px solid #dce3eb;color:#5c6b7c;font-size:12px">Dicatat oleh {{.Record.NamaPencatat}} · {{.Disimpan}} WIB · Laporan #{{.Record.ID}}<br>Data transaksi dihitung sampai {{.Dihitung}} WIB. Pembatalan dikelompokkan menurut tanggal pendapatan, bukan tanggal refund. Koreksi disimpan sebagai laporan baru; laporan ini tidak berubah otomatis.</td></tr>
 </table></body></html>

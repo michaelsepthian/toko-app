@@ -21,6 +21,22 @@ test('biaya toko tidak menaikkan tagihan pelanggan', () => {
     '10070',
   )
 })
+test('tarif persen berlaku hanya di atas batas setelah diskon', () => {
+  const cart = [{ ...lines[0], quantity: '1', price: '10000' }]
+  const payment = {
+    ...method,
+    batas_tarif_persen: '9000',
+    tarif_tetap: '50',
+    penanggung_biaya: 'PELANGGAN',
+  } as const
+  assert.equal(totals(cart, '1001', payment).fee.toString(), '50')
+  assert.equal(totals(cart, '1000', payment).total.toString(), '9050')
+  assert.equal(totals(cart, '999', payment).total.toString(), '9114')
+  assert.equal(
+    totals(cart, '999', { ...payment, penanggung_biaya: 'TOKO' }, true).total.toString(),
+    '9114',
+  )
+})
 test('diskon dan presisi jumlah harus valid', () => {
   assert.equal(validLines(lines, '2'), false)
   assert.equal(validLines([{ ...lines[0], quantity: '0.3333' }]), false)

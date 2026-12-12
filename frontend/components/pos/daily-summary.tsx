@@ -2,26 +2,28 @@
 import { createUUID } from '@/lib/uuid'
 import Decimal from 'decimal.js'
 import { useEffect, useRef, useState } from 'react'
-import { Download, FileText, LoaderCircle, Mail, RefreshCw } from 'lucide-react'
+import { FileText, LoaderCircle, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
-import { ResponsivePanel } from '@/components/ui/responsive-panel'
 import { api, message } from '@/lib/api'
 import { useNotice } from '@/lib/use-notice'
 import { jakartaDay } from '@/lib/history-date'
 import { dateTime, money, validNumber } from '@/lib/pos'
 import { reconcileDailyCash, saveDailySummaryAttempt } from '@/lib/daily-summary'
-import type {
-  DailySnapshot,
-  DailySummaryEmail,
-  DailySummaryInput,
-  DailySummaryRecord,
-} from '@/lib/types'
-import { CashPurchaseNotes } from './cash-purchase-notes'
+import type { DailySnapshot, DailySummaryInput, DailySummaryRecord } from '@/lib/types'
 import { ErrorBox, Field, inputClass, Panel, RupiahField } from './common'
 
-type Form = Pick<DailySummaryInput, 'kas_aktual' | 'belanja_besok' | 'email_tujuan' | 'catatan'>
-const emptyForm = (): Form => ({ kas_aktual: '', belanja_besok: '', email_tujuan: '', catatan: '' })
+type Form = Pick<
+  DailySummaryInput,
+  'kas_aktual' | 'belanja_besok' | 'belanja_harian' | 'potongan_hutang' | 'catatan'
+>
+const emptyForm = (): Form => ({
+  kas_aktual: '',
+  belanja_besok: '',
+  belanja_harian: '',
+  potongan_hutang: '',
+  catatan: '',
+})
 export function DailySummary({ storeName, userID }: { storeName: string; userID: number }) {
   const [date, setDate] = useState(jakartaDay)
   const [live, setLive] = useState<DailySnapshot | null>(null)
@@ -32,23 +34,25 @@ export function DailySummary({ storeName, userID }: { storeName: string; userID:
   const [offset, setOffset] = useState(0)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [editorOpen, setEditorOpen] = useState(false)
   const [pending, setPending] = useState<DailySummaryInput | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useNotice()
-  const [email, setEmail] = useState<DailySummaryEmail | null>(null)
-  const [emailBusy, setEmailBusy] = useState(false)
   const saveLock = useRef(false)
   const pendingKey = `toko:pending-daily-summary:${userID}`
   const snapshot = selected?.snapshot ?? live
   const controlsLocked = saving || Boolean(pending)
   const readOnly = controlsLocked || Boolean(selected)
-  const valid =
-    validNumber(form.kas_aktual, 2, true) && validNumber(form.belanja_besok || '0', 2, true)
+  const simple = (snapshot?.versi ?? 0) >= 3
+  const shopping = form.belanja_harian || '0'
+  const debt = form.potongan_hutang || '0'
+  const valid = simple
+    ? validNumber(shopping, 2, true) && validNumber(debt, 2, true)
+    : validNumber(form.kas_aktual || '', 2, true) && validNumber(form.belanja_besok || '0', 2, true)
   const legacy = Boolean(selected && (selected.snapshot.versi ?? 1) < 2)
-  const calculated = snapshot
-    ? reconcileDailyCash(snapshot, form.kas_aktual, form.belanja_besok)
-    : null
+  const calculated =
+    snapshot && !simple
+      ? reconcileDailyCash(snapshot, form.kas_aktual || '', form.belanja_besok || '')
+      : null
   const cash = selected
     ? {
         totalExpected: new Decimal(selected.total_dana_seharusnya),
@@ -68,6 +72,12 @@ export function DailySummary({ storeName, userID }: { storeName: string; userID:
   const income = snapshot ? new Decimal(snapshot.total_selesai) : new Decimal(0)
   const canceled = snapshot ? new Decimal(snapshot.total_batal) : new Decimal(0)
   const beforeCancellation = income.plus(canceled)
+  const previousNet = snapshot?.bersih_kemarin || '0'
+  const net = selected
+    ? new Decimal(selected.sisa_kas)
+    : valid && simple
+      ? income.plus(previousNet).minus(shopping).minus(debt)
+      : null
 
   useEffect(() => {
     try {
@@ -142,7 +152,8 @@ export function DailySummary({ storeName, userID }: { storeName: string; userID:
     setForm({
       kas_aktual: record.kas_aktual,
       belanja_besok: record.belanja_besok,
-      email_tujuan: record.email_tujuan ?? '',
+      belanja_harian: record.snapshot.belanja_harian ?? '',
+      potongan_hutang: record.snapshot.potongan_hutang ?? '',
       catatan: record.catatan,
     })
   }
@@ -154,9 +165,15 @@ export function DailySummary({ storeName, userID }: { storeName: string; userID:
     setNotice('')
     try {
       const body = pending ?? {
-        ...form,
-        belanja_besok: form.belanja_besok || '0',
-        versi_perhitungan: 2,
+        email_tujuan: '',
+        catatan: form.catatan,
+        ...(simple
+          ? { versi_perhitungan: 3, belanja_harian: shopping, potongan_hutang: debt }
+          : {
+              versi_perhitungan: 2,
+              kas_aktual: form.kas_aktual,
+              belanja_besok: form.belanja_besok || '0',
+            }),
         nama_toko: storeName,
         tanggal: date,
         hash_sumber: live!.hash_sumber,
@@ -176,41 +193,20 @@ export function DailySummary({ storeName, userID }: { storeName: string; userID:
       setForm({
         kas_aktual: record.kas_aktual,
         belanja_besok: record.belanja_besok,
-        email_tujuan: record.email_tujuan ?? '',
+        belanja_harian: record.snapshot.belanja_harian ?? '',
+        potongan_hutang: record.snapshot.potongan_hutang ?? '',
         catatan: record.catatan,
       })
       setOffset(0)
       setNotice(
         'Ringkasan harian tersimpan. Data ini menjadi snapshot tetap; perubahan berikutnya disimpan sebagai laporan baru.',
       )
-      setEditorOpen(false)
     } catch (err) {
       setError(message(err))
     } finally {
       saveLock.current = false
       setSaving(false)
     }
-  }
-  async function previewEmail() {
-    if (!selected || emailBusy) return
-    setEmailBusy(true)
-    setError('')
-    try {
-      setEmail(await api<DailySummaryEmail>(`/ringkasan-harian/${selected.id}/email`))
-    } catch (err) {
-      setError(message(err))
-    } finally {
-      setEmailBusy(false)
-    }
-  }
-  function downloadEmail() {
-    if (!email) return
-    const url = URL.createObjectURL(new Blob([email.html], { type: 'text/html;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `ringkasan-${date}-${selected?.id}.html`
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   return (
@@ -262,8 +258,9 @@ export function DailySummary({ storeName, userID }: { storeName: string; userID:
           className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
         >
           <p>
-            Transaksi telah berubah sejak laporan ini disimpan. Pendapatan terbaru dapat berbeda,
-            termasuk karena pembatalan atau penjualan tambahan.
+            {simple
+              ? 'Data transaksi atau laporan kemarin telah berubah sejak laporan ini disimpan.'
+              : 'Transaksi telah berubah sejak laporan ini disimpan. Pendapatan terbaru dapat berbeda, termasuk karena pembatalan atau penjualan tambahan.'}
           </p>
           <Button
             variant="outline"
@@ -375,205 +372,203 @@ export function DailySummary({ storeName, userID }: { storeName: string; userID:
               tersimpan mempertahankan angka saat dibuat.
             </p>
           </Panel>
-          {!legacy && (
-            <Panel
-              title="Belanja toko hari ini"
-              subtitle="Pembelian yang dicatat langsung dan pengeluaran yang belum dirinci masuk otomatis."
-            >
-              <div className="grid gap-3 rounded-xl bg-muted p-3 text-sm sm:grid-cols-3">
-                <p>
-                  Alokasi dari kemarin
-                  <strong className="block text-lg">
-                    {money(snapshot.alokasi_sebelumnya || '0')}
-                  </strong>
-                </p>
-                <p>
-                  Total belanja
-                  <strong className="block text-lg">
-                    {money(snapshot.total_pembelian || '0')}
-                  </strong>
-                </p>
-                <p>
-                  Sisa / kekurangan anggaran
-                  <strong
-                    className={`block text-lg ${new Decimal(snapshot.selisih_belanja || 0).isNegative() ? 'text-destructive' : 'text-primary'}`}
-                  >
-                    {money(snapshot.selisih_belanja || '0')}
-                  </strong>
-                </p>
-              </div>
-              <div className="mt-3 divide-y">
-                {snapshot.pembelian?.map((row, index) => (
-                  <details
-                    key={
-                      row.catatan_id
-                        ? `note:${row.catatan_id}`
-                        : `purchase:${row.pembelian_id ?? index}`
-                    }
-                    className="py-3"
-                  >
-                    <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-sm">
-                      <span className="font-semibold">
-                        {row.nomor || `Pengeluaran #${row.catatan_id}`}
-                        <span className="ml-2 font-normal text-muted-foreground">{row.metode}</span>
-                      </span>
-                      <strong>{money(row.total)}</strong>
-                    </summary>
-                    <div className="mt-2 rounded-xl bg-muted/50 p-3 text-sm">
-                      {row.catatan && <p className="mb-2 text-muted-foreground">{row.catatan}</p>}
-                      {row.belum_dirinci ? (
-                        <p>Rincian barang dapat dilengkapi pada menu Pembelian.</p>
-                      ) : row.items.length ? (
-                        row.items.map((item, i) => (
-                          <p key={i} className="flex justify-between gap-3 py-1">
-                            <span>
-                              {item.nama} × {item.jumlah}
-                            </span>
-                            <span>{money(item.subtotal)}</span>
-                          </p>
-                        ))
-                      ) : (
-                        <p>Rincian barang belum tersedia.</p>
-                      )}
-                    </div>
-                  </details>
-                ))}
-                {!snapshot.pembelian?.length && (
-                  <p className="py-4 text-sm text-muted-foreground">Belum ada belanja tercatat.</p>
+          <div className={simple ? undefined : 'grid items-start gap-5 lg:grid-cols-2'}>
+            {!simple && (
+              <Panel
+                title="Ringkasan dana harian"
+                subtitle="Penjualan dan pembelian dari seluruh metode pembayaran dihitung bersama."
+              >
+                {legacy && (
+                  <p className="mb-3 rounded-xl bg-muted p-3 text-sm">
+                    Laporan ini memakai format lama. Angka tersimpan tetap dipertahankan.
+                  </p>
                 )}
-              </div>
-            </Panel>
-          )}
-          {!selected && (
-            <CashPurchaseNotes
-              date={date}
-              userID={userID}
-              disabled={readOnly}
-              onChanged={() => setRevision((value) => value + 1)}
-            />
-          )}
-          <div className="grid items-start gap-5 lg:grid-cols-2">
-            <Panel
-              title="Ringkasan dana harian"
-              subtitle="Penjualan dan pembelian dari seluruh metode pembayaran dihitung bersama."
-            >
-              {legacy && (
-                <p className="mb-3 rounded-xl bg-muted p-3 text-sm">
-                  Laporan ini memakai format lama. Angka tersimpan tetap dipertahankan.
-                </p>
-              )}
-              <div className="space-y-2 rounded-xl bg-muted p-3 text-sm">
-                <p className="flex justify-between gap-3">
-                  <span>Penjualan sebelum pembatalan</span>
-                  <strong>{money(beforeCancellation)}</strong>
-                </p>
-                <p className="flex justify-between gap-3 text-destructive">
-                  <span>− Transaksi dibatalkan</span>
-                  <strong>{money(canceled)}</strong>
-                </p>
-                <p className="flex justify-between gap-3 border-t pt-2">
-                  <span>Pendapatan setelah pembatalan</span>
-                  <strong>{money(income)}</strong>
+                <div className="space-y-2 rounded-xl bg-muted p-3 text-sm">
+                  <p className="flex justify-between gap-3">
+                    <span>Penjualan sebelum pembatalan</span>
+                    <strong>{money(beforeCancellation)}</strong>
+                  </p>
+                  <p className="flex justify-between gap-3 text-destructive">
+                    <span>− Transaksi dibatalkan</span>
+                    <strong>{money(canceled)}</strong>
+                  </p>
+                  <p className="flex justify-between gap-3 border-t pt-2">
+                    <span>Pendapatan setelah pembatalan</span>
+                    <strong>{money(income)}</strong>
+                  </p>
+                  {!legacy && (
+                    <p className="flex justify-between gap-3">
+                      <span>+ Alokasi belanja dari kemarin</span>
+                      <strong>{money(snapshot.alokasi_sebelumnya || '0')}</strong>
+                    </p>
+                  )}
+                  <p className="flex justify-between gap-3">
+                    <span>− Total belanja hari ini</span>
+                    <strong>{money(snapshot.total_pembelian ?? snapshot.pembelian_cash)}</strong>
+                  </p>
+                  {!legacy && !snapshot.alokasi_sebelumnya_id && (
+                    <p className="text-xs text-muted-foreground">
+                      Belum ada laporan untuk hari sebelumnya; alokasi memakai Rp 0.
+                    </p>
+                  )}
+                </div>
+                <p className="mt-4 text-sm">
+                  Total uang aktual:{' '}
+                  <strong>
+                    {form.kas_aktual === '' ? 'Belum diisi' : money(form.kas_aktual || '0')}
+                  </strong>
                 </p>
                 {!legacy && (
-                  <p className="flex justify-between gap-3">
-                    <span>+ Alokasi belanja dari kemarin</span>
-                    <strong>{money(snapshot.alokasi_sebelumnya || '0')}</strong>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Masukkan gabungan uang tunai dan dana non-tunai yang tersedia, termasuk sisa
+                    alokasi belanja kemarin.
                   </p>
                 )}
-                <p className="flex justify-between gap-3">
-                  <span>− Total belanja hari ini</span>
-                  <strong>{money(snapshot.total_pembelian ?? snapshot.pembelian_cash)}</strong>
-                </p>
-                {!legacy && !snapshot.alokasi_sebelumnya_id && (
-                  <p className="text-xs text-muted-foreground">
-                    Belum ada laporan untuk hari sebelumnya; alokasi memakai Rp 0.
-                  </p>
+                {cash && (
+                  <dl className="mt-4 space-y-3 border-t pt-4 text-sm">
+                    <div className="flex justify-between gap-3 text-base">
+                      <dt>Total dana seharusnya</dt>
+                      <dd className="font-bold tabular-nums">{money(cash.totalExpected)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt>Total uang aktual</dt>
+                      <dd className="font-bold tabular-nums">
+                        {form.kas_aktual === '' ? '—' : money(cash.totalActual)}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt>Selisih aktual − seharusnya</dt>
+                      <dd
+                        className={`font-bold tabular-nums ${cash.difference.isZero() ? 'text-primary' : 'text-destructive'}`}
+                      >
+                        {form.kas_aktual === '' ? '—' : money(cash.difference)}
+                      </dd>
+                    </div>
+                  </dl>
                 )}
-              </div>
-              <p className="mt-4 text-sm">
-                Total uang aktual:{' '}
-                <strong>{form.kas_aktual === '' ? 'Belum diisi' : money(form.kas_aktual)}</strong>
-              </p>
-              {!legacy && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Masukkan gabungan uang tunai dan dana non-tunai yang tersedia, termasuk sisa
-                  alokasi belanja kemarin.
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Dana seharusnya = pendapatan setelah pembatalan + alokasi kemarin − belanja hari
+                  ini. Transaksi batal tidak dihitung dua kali dan pengeluaran yang dilengkapi
+                  rinciannya dihitung satu kali.
                 </p>
-              )}
-              {cash && (
-                <dl className="mt-4 space-y-3 border-t pt-4 text-sm">
-                  <div className="flex justify-between gap-3 text-base">
-                    <dt>Total dana seharusnya</dt>
-                    <dd className="font-bold tabular-nums">{money(cash.totalExpected)}</dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt>Total uang aktual</dt>
-                    <dd className="font-bold tabular-nums">
-                      {form.kas_aktual === '' ? '—' : money(cash.totalActual)}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-3">
-                    <dt>Selisih aktual − seharusnya</dt>
-                    <dd
-                      className={`font-bold tabular-nums ${cash.difference.isZero() ? 'text-primary' : 'text-destructive'}`}
-                    >
-                      {form.kas_aktual === '' ? '—' : money(cash.difference)}
-                    </dd>
-                  </div>
-                </dl>
-              )}
-              <p className="mt-3 text-xs text-muted-foreground">
-                Dana seharusnya = pendapatan setelah pembatalan + alokasi kemarin − belanja hari
-                ini. Transaksi batal tidak dihitung dua kali dan pengeluaran yang dilengkapi
-                rinciannya dihitung satu kali.
-              </p>
-            </Panel>
+              </Panel>
+            )}
             <Panel
-              title="Alokasi belanja besok"
-              subtitle="Disisihkan dari total dana hari ini. Sisa uang boleh minus."
+              title={simple ? 'Ringkasan pendapatan harian' : 'Alokasi belanja besok'}
+              subtitle={
+                simple ? undefined : 'Disisihkan dari total dana hari ini. Sisa uang boleh minus.'
+              }
             >
-              <p className="text-sm">
-                Alokasi besok: <strong>{money(form.belanja_besok || '0')}</strong>
-              </p>
-              {form.email_tujuan && (
-                <p className="mt-2 text-sm">Email tujuan: {form.email_tujuan}</p>
-              )}
-              {form.catatan && <p className="mt-2 text-sm">{form.catatan}</p>}
-              {cash && (
-                <p className="mt-4 border-t pt-4 text-sm">
-                  Uang diterima sesungguhnya setelah alokasi
-                  <strong
-                    className={`mt-1 block text-2xl tabular-nums ${overBudget ? 'text-destructive' : 'text-primary'}`}
-                  >
-                    {form.kas_aktual === '' ? '—' : money(cash.remaining)}
-                  </strong>
-                </p>
-              )}
-              {cash && !legacy && (
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Sisa menurut perhitungan:{' '}
-                  <strong className={cash.expectedRemaining.isNegative() ? 'text-destructive' : ''}>
-                    {money(cash.expectedRemaining)}
-                  </strong>
-                </p>
-              )}
-              {overBudget && form.kas_aktual !== '' && (
-                <p role="status" className="mt-2 text-sm text-destructive">
-                  Dana kurang setelah alokasi. Nilai minus tetap dapat disimpan.
-                </p>
-              )}
-              <div className="mt-5 flex flex-wrap gap-2">
-                {!selected && (
-                  <Button
-                    disabled={saving || (!pending && loading)}
-                    onClick={() => setEditorOpen(true)}
-                  >
-                    {pending ? 'Coba simpan lagi' : 'Isi Ringkasan'}
-                  </Button>
+              <form onSubmit={(event) => event.preventDefault()}>
+                {simple && (
+                  <dl className="space-y-3 text-sm">
+                    <div className="flex justify-between gap-3">
+                      <dt>Total pendapatan hari ini</dt>
+                      <dd>{money(income)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt>+ Pendapatan bersih kemarin</dt>
+                      <dd>{money(previousNet)}</dd>
+                    </div>
+                    {selected && (
+                      <>
+                        <div className="flex justify-between gap-3">
+                          <dt>− Uang belanja harian</dt>
+                          <dd>{money(shopping)}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <dt>− Potongan hutang</dt>
+                          <dd>{money(debt)}</dd>
+                        </div>
+                      </>
+                    )}
+                  </dl>
                 )}
-                {selected && (
-                  <>
+                {selected && !simple && (
+                  <p className="text-sm">
+                    Alokasi besok: <strong>{money(form.belanja_besok || '0')}</strong>
+                  </p>
+                )}
+                {selected && form.catatan && <p className="mt-2 text-sm">{form.catatan}</p>}
+                {!selected && (
+                  <fieldset disabled={readOnly || loading} className="mt-4 space-y-4">
+                    {simple ? (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <RupiahField
+                          label="Uang belanja harian (opsional)"
+                          value={form.belanja_harian || ''}
+                          onChange={(belanja_harian) => setForm({ ...form, belanja_harian })}
+                        />
+                        <RupiahField
+                          label="Potongan hutang (opsional)"
+                          value={form.potongan_hutang || ''}
+                          onChange={(potongan_hutang) => setForm({ ...form, potongan_hutang })}
+                        />
+                      </div>
+                    ) : (
+                      <>
+                        <RupiahField
+                          label="Total uang aktual yang dihitung pemilik"
+                          value={form.kas_aktual || ''}
+                          onChange={(kas_aktual) => setForm({ ...form, kas_aktual })}
+                          required
+                        />
+                        <RupiahField
+                          label="Uang belanja toko untuk besok (opsional)"
+                          value={form.belanja_besok || ''}
+                          onChange={(belanja_besok) => setForm({ ...form, belanja_besok })}
+                        />
+                      </>
+                    )}
+                    <label className="flex flex-col gap-1.5 text-sm font-semibold">
+                      Catatan
+                      <textarea
+                        className={`${inputClass} h-24 py-3 font-normal`}
+                        maxLength={5000}
+                        value={form.catatan}
+                        onChange={(event) => setForm({ ...form, catatan: event.target.value })}
+                        placeholder="Catatan ringkasan harian…"
+                      />
+                    </label>
+                  </fieldset>
+                )}
+                {!simple && cash && (
+                  <p className="mt-4 border-t pt-4 text-sm">
+                    Uang diterima sesungguhnya setelah alokasi
+                    <strong
+                      className={`mt-1 block text-2xl tabular-nums ${overBudget ? 'text-destructive' : 'text-primary'}`}
+                    >
+                      {form.kas_aktual === '' ? '—' : money(cash.remaining)}
+                    </strong>
+                  </p>
+                )}
+                {!simple && cash && !legacy && (
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Sisa menurut perhitungan:{' '}
+                    <strong
+                      className={cash.expectedRemaining.isNegative() ? 'text-destructive' : ''}
+                    >
+                      {money(cash.expectedRemaining)}
+                    </strong>
+                  </p>
+                )}
+                {!simple && overBudget && form.kas_aktual !== '' && (
+                  <p role="status" className="mt-2 text-sm text-destructive">
+                    Dana kurang setelah alokasi. Nilai minus tetap dapat disimpan.
+                  </p>
+                )}
+                {simple && (
+                  <dl className="mt-4 border-t pt-3">
+                    <div className="flex justify-between gap-3 font-bold">
+                      <dt>Pendapatan bersih</dt>
+                      <dd aria-live="polite" className="tabular-nums">
+                        {net ? money(net) : '—'}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+                <div className="mt-5">
+                  {selected ? (
                     <Button
                       type="button"
                       variant="outline"
@@ -581,85 +576,28 @@ export function DailySummary({ storeName, userID }: { storeName: string; userID:
                       onClick={() => {
                         setSelected(null)
                         setRevision((value) => value + 1)
-                        setEditorOpen(true)
                         setNotice(
-                          'Membuat versi baru. Periksa kembali total uang dan alokasi sebelum menyimpan.',
+                          'Membuat versi baru. Periksa kembali nominal ringkasan sebelum menyimpan.',
                         )
                       }}
                     >
                       <FileText />
                       Buat versi terbaru
                     </Button>
+                  ) : (
                     <BusyButton
                       type="button"
-                      busy={emailBusy}
-                      busyLabel="Memuat…"
-                      onClick={() => void previewEmail()}
+                      busy={saving}
+                      disabled={!pending && (loading || !valid)}
+                      onClick={() => void save()}
                     >
-                      <Mail />
-                      Pratinjau email
+                      {pending ? 'Coba simpan lagi' : 'Simpan Ringkasan'}
                     </BusyButton>
-                  </>
-                )}
-              </div>
-              <p className="mt-3 text-xs text-muted-foreground">
-                Template email disiapkan dari laporan tersimpan. Email belum dikirim otomatis.
-              </p>
+                  )}
+                </div>
+              </form>
             </Panel>
           </div>
-          <ResponsivePanel
-            open={editorOpen}
-            title="Isi Ringkasan Harian"
-            busy={saving}
-            dirty={pending ? false : undefined}
-            onClose={() => setEditorOpen(false)}
-          >
-            <ErrorBox>{error}</ErrorBox>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault()
-                void save()
-              }}
-            >
-              <fieldset disabled={readOnly || loading} className="space-y-4">
-                <RupiahField
-                  label="Total uang aktual yang dihitung pemilik"
-                  value={form.kas_aktual}
-                  onChange={(kas_aktual) => setForm({ ...form, kas_aktual })}
-                  required
-                />
-                <RupiahField
-                  label="Uang belanja toko untuk besok (opsional)"
-                  value={form.belanja_besok}
-                  onChange={(belanja_besok) => setForm({ ...form, belanja_besok })}
-                />
-                <Field
-                  label="Email tujuan (opsional, untuk persiapan pengiriman)"
-                  type="email"
-                  value={form.email_tujuan}
-                  onChange={(email_tujuan) => setForm({ ...form, email_tujuan })}
-                />
-                <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                  Catatan
-                  <textarea
-                    className={`${inputClass} h-24 py-3 font-normal`}
-                    maxLength={5000}
-                    value={form.catatan}
-                    onChange={(event) => setForm({ ...form, catatan: event.target.value })}
-                    placeholder="Selisih kas, kebutuhan belanja besok, atau informasi lain…"
-                  />
-                </label>
-              </fieldset>
-              {cash && (
-                <p className="my-4 text-sm">
-                  Sisa setelah alokasi: <strong>{money(cash.remaining)}</strong>
-                </p>
-              )}
-              <BusyButton type="submit" busy={saving} disabled={!pending && (loading || !valid)}>
-                {pending ? 'Coba simpan lagi' : 'Simpan Ringkasan'}
-              </BusyButton>
-            </form>
-          </ResponsivePanel>
         </>
       )}
       <Panel
@@ -675,8 +613,9 @@ export function DailySummary({ storeName, userID }: { storeName: string; userID:
                   {dateTime(row.created_at)} · {row.nama_pencatat}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {(row.snapshot.versi ?? 1) < 2 ? 'Uang fisik' : 'Total uang aktual'}{' '}
-                  {money(row.kas_aktual)} · Belanja besok {money(row.belanja_besok)}
+                  {(row.snapshot.versi ?? 1) >= 3
+                    ? `Pendapatan bersih ${money(row.sisa_kas)}`
+                    : `${(row.snapshot.versi ?? 1) < 2 ? 'Uang fisik' : 'Total uang aktual'} ${money(row.kas_aktual)} · Belanja besok ${money(row.belanja_besok)}`}
                 </p>
               </div>
               <Button
@@ -712,35 +651,6 @@ export function DailySummary({ storeName, userID }: { storeName: string; userID:
           </Button>
         </div>
       </Panel>
-      <ResponsivePanel
-        open={Boolean(email)}
-        title="Template email ringkasan"
-        closeLabel="Tutup pratinjau email"
-        className="responsive-panel-wide"
-        dirty={false}
-        onClose={() => setEmail(null)}
-      >
-        {email && (
-          <>
-            <p className="text-sm text-muted-foreground">{email.subject}</p>
-            <p className="mb-4 text-xs text-muted-foreground">
-              {email.to ? `Tujuan: ${email.to}` : 'Email tujuan belum diisi'} · Belum dikirim
-            </p>
-            <iframe
-              className="h-[60dvh] w-full rounded-xl border bg-white"
-              title="Pratinjau email ringkasan harian"
-              sandbox=""
-              srcDoc={email.html}
-            />
-            <div className="ui-dialog-actions">
-              <Button onClick={downloadEmail}>
-                <Download />
-                Unduh HTML email
-              </Button>
-            </div>
-          </>
-        )}
-      </ResponsivePanel>
     </div>
   )
 }

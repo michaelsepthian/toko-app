@@ -27,8 +27,9 @@ export function totals(lines: CartLine[], discount: string, method?: Payment, pu
     new Decimal(0),
   )
   const base = subtotal.minus(discount || 0)
+  const rate = base.gt(method?.batas_tarif_persen || 0) ? method?.tarif_persen || 0 : 0
   const fee = base
-    .mul(method?.tarif_persen || 0)
+    .mul(rate)
     .div(100)
     .plus(method?.tarif_tetap || 0)
     .toDecimalPlaces(0)

@@ -2,6 +2,7 @@
 
 import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
+import { DropdownLayer } from '@/components/ui/dropdown-layer'
 import { inputClass } from './common'
 
 type Props = {
@@ -192,7 +193,7 @@ export function SearchSelect({
       )}
       {!required && <input type="hidden" value={value} readOnly />}
       {open && (
-        <div className="search-select-popup">
+        <DropdownLayer className="search-select-popup" anchorRef={trigger}>
           <div className="search-select-search">
             <Search className="size-4" />
             <input
@@ -280,7 +281,7 @@ export function SearchSelect({
               <p className="p-3 text-sm text-muted-foreground">Tidak ada pilihan yang cocok.</p>
             )}
           </div>
-        </div>
+        </DropdownLayer>
       )}
     </div>
   )

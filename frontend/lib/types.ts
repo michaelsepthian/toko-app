@@ -51,6 +51,7 @@ export type Payment = AuditFields & {
   nama: string
   jenis: 'CASH' | 'QRIS' | 'DEBIT' | 'TRANSFER' | 'LAINNYA'
   tarif_persen: Amount
+  batas_tarif_persen?: Amount
   tarif_tetap: Amount
   penanggung_biaya: 'TOKO' | 'PELANGGAN'
   untuk_penjualan: boolean
@@ -131,6 +132,9 @@ export type DailyPayment = {
   biaya_toko: Amount
 }
 export type DailySnapshot = {
+  bersih_kemarin?: Amount
+  belanja_harian?: Amount
+  potongan_hutang?: Amount
   versi?: number
   total_pembelian?: Amount
   alokasi_sebelumnya?: Amount
@@ -154,14 +158,16 @@ export type DailySnapshot = {
   metode: DailyPayment[]
 }
 export type DailySummaryInput = {
+  belanja_harian?: Amount
+  potongan_hutang?: Amount
   versi_perhitungan?: number
   idempotency_key: string
   tanggal: string
   hash_sumber: string
   nama_toko: string
   email_tujuan: string
-  kas_aktual: Amount
-  belanja_besok: Amount
+  kas_aktual?: Amount
+  belanja_besok?: Amount
   catatan: string
 }
 export type DailySummaryRecord = {

@@ -70,3 +70,21 @@ func TestDailySummaryEmailEscapesDataAndContainsCashBudget(t *testing.T) {
 		t.Fatal("incomplete email")
 	}
 }
+
+func TestDailyNetIncome(t *testing.T) {
+	snapshot := DailySnapshot{
+		TotalSelesai:   decimal.NewFromInt(500000),
+		BersihKemarin:  decimal.NewFromInt(100000),
+		TotalPembelian: decimal.NewFromInt(90000),
+	}
+	for _, tc := range []struct{ shopping, debt, want int64 }{
+		{70000, 20000, 510000},
+		{0, 0, 600000},
+		{700000, 0, -100000},
+	} {
+		got := dailyNetIncome(snapshot, decimal.NewFromInt(tc.shopping), decimal.NewFromInt(tc.debt))
+		if !got.Equal(decimal.NewFromInt(tc.want)) {
+			t.Errorf("net income with shopping %d and debt %d: got %s, want %d", tc.shopping, tc.debt, got, tc.want)
+		}
+	}
+}

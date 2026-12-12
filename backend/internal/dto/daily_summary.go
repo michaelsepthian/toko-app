@@ -10,6 +10,8 @@ import (
 )
 
 type DailySummaryRequest struct {
+	BelanjaHarian    *decimal.Decimal `json:"belanja_harian,omitempty"`
+	PotonganHutang   *decimal.Decimal `json:"potongan_hutang,omitempty"`
 	VersiPerhitungan int              `json:"versi_perhitungan,omitempty"`
 	IdempotencyKey   string           `json:"idempotency_key"`
 	Tanggal          string           `json:"tanggal"`
@@ -79,6 +81,9 @@ type DailyPurchaseResponse struct {
 }
 
 type DailySnapshotResponse struct {
+	BelanjaHarian          decimal.Decimal         `json:"belanja_harian"`
+	PotonganHutang         decimal.Decimal         `json:"potongan_hutang"`
+	BersihKemarin          decimal.Decimal         `json:"bersih_kemarin"`
 	Versi                  int                     `json:"versi"`
 	TotalPembelian         decimal.Decimal         `json:"total_pembelian"`
 	AlokasiSebelumnya      decimal.Decimal         `json:"alokasi_sebelumnya"`
@@ -103,7 +108,7 @@ type DailySnapshotResponse struct {
 }
 
 func DailySnapshot(row model.DailySnapshot) DailySnapshotResponse {
-	return DailySnapshotResponse{Versi: row.Versi, TotalPembelian: row.TotalPembelian,
+	return DailySnapshotResponse{Versi: row.Versi, BersihKemarin: row.BersihKemarin, BelanjaHarian: row.BelanjaHarian, PotonganHutang: row.PotonganHutang, TotalPembelian: row.TotalPembelian,
 		AlokasiSebelumnya: row.AlokasiSebelumnya, AlokasiSebelumnyaID: row.AlokasiSebelumnyaID, SelisihBelanja: row.SelisihBelanja,
 		Pembelian: Map(row.Pembelian, func(p model.DailyPurchase) DailyPurchaseResponse {
 			return DailyPurchaseResponse{CatatanID: p.CatatanID, PembelianID: p.PembelianID, Nomor: p.Nomor, Metode: p.Metode,

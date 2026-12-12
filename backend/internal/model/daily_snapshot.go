@@ -7,7 +7,7 @@ import (
 )
 
 // Snapshot diserialisasi sebagai dokumen laporan tersimpan, bukan model ORM.
-// Tag JSON adalah format snapshot versi 2 dan harus tetap kompatibel.
+// Tag JSON adalah format snapshot tersimpan dan harus tetap kompatibel.
 type DailyPayment struct {
 	MetodePembayaranID int64           `json:"metode_pembayaran_id"`
 	Nama               string          `json:"nama"`
@@ -37,6 +37,9 @@ type DailyPurchaseItem struct {
 }
 
 type DailySnapshot struct {
+	BelanjaHarian          decimal.Decimal `json:"belanja_harian"`
+	PotonganHutang         decimal.Decimal `json:"potongan_hutang"`
+	BersihKemarin          decimal.Decimal `json:"bersih_kemarin"`
 	Versi                  int             `json:"versi"`
 	TotalPembelian         decimal.Decimal `json:"total_pembelian"`
 	AlokasiSebelumnya      decimal.Decimal `json:"alokasi_sebelumnya"`

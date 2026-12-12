@@ -125,12 +125,13 @@ export function ProductRow({
   return (
     <tr
       className="product-table-row"
+      role="row"
       data-product-row={product.id}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) onEditing(false)
       }}
     >
-      <th scope="row">
+      <th scope="row" role="rowheader">
         <span className="product-table-name">{product.nama}</span>
         {product.is_favorit && (
           <span className="ml-1 text-amber-600" title="Favorit toko">
@@ -139,10 +140,21 @@ export function ProductRow({
         )}
         {!product.aktif && <span className="ml-1 text-xs text-muted-foreground">Nonaktif</span>}
       </th>
-      {showBarcode && <td>{barcodeMissing ? '—' : product.barcode}</td>}
-      {showStock && <td>{stock ? [stock.stok, unit].filter(Boolean).join(' ') : '—'}</td>}
+      {showBarcode && (
+        <td className="product-row-barcode" role="cell">
+          <span className="product-mobile-label">Barcode</span>
+          {barcodeMissing ? '—' : product.barcode}
+        </td>
+      )}
+      {showStock && (
+        <td className="product-row-stock" role="cell">
+          <span className="product-mobile-label">Stok</span>
+          {stock ? [stock.stok, unit].filter(Boolean).join(' ') : '—'}
+        </td>
+      )}
       {owner && (
-        <td>
+        <td className="product-row-cost" role="cell">
+          <span className="product-mobile-label">Harga beli</span>
           <EditablePrice
             productId={product.id}
             field="cost"
@@ -156,7 +168,8 @@ export function ProductRow({
           />
         </td>
       )}
-      <td className="font-semibold">
+      <td className="product-row-sale font-semibold" role="cell">
+        <span className="product-mobile-label">Harga jual</span>
         {owner ? (
           <EditablePrice
             productId={product.id}
@@ -177,7 +190,7 @@ export function ProductRow({
       </td>
       {owner && (
         <>
-          <td>
+          <td className="product-row-note" role="cell">
             <div className="product-price-note" aria-live="polite">
               {!costKnown && (
                 <span className="text-muted-foreground">
@@ -216,7 +229,7 @@ export function ProductRow({
               )}
             </div>
           </td>
-          <td>
+          <td className="product-row-action-cell" role="cell">
             <div className="product-row-actions">
               {reviewing ? (
                 <input
@@ -234,6 +247,7 @@ export function ProductRow({
                   variant="outline"
                   data-product-review-action
                   aria-label={`Periksa ${product.nama}`}
+                  title="Periksa"
                   onClick={(event) => {
                     const row = event.currentTarget.closest('tr')
                     const neighbor = row?.nextElementSibling ?? row?.previousElementSibling
@@ -253,7 +267,7 @@ export function ProductRow({
                   }}
                 >
                   <ClipboardCheck aria-hidden="true" />
-                  Periksa
+                  <span>Periksa</span>
                 </Button>
               )}
               <Button

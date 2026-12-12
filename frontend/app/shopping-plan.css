@@ -63,9 +63,22 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  margin-bottom: 24px;
+  cursor: pointer;
+  list-style: none;
 }
-.shopping-calendar-heading h2 {
+.shopping-calendar-heading::-webkit-details-marker {
+  display: none;
+}
+.shopping-calendar-heading:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.shopping-calendar[open] .shopping-calendar-chevron {
+  transform: rotate(180deg);
+}
+.shopping-calendar-month {
+  display: block;
   font-size: calc(23px * var(--font-scale));
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -75,7 +88,9 @@
 .shopping-calendar-controls {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
+  margin-block: 8px;
 }
 .shopping-calendar-controls button {
   min-height: 40px;
@@ -724,13 +739,12 @@ html[data-large-text] .shopping-calendar-heading {
     border-radius: 16px;
   }
   .shopping-calendar-heading {
-    margin-bottom: 14px;
     gap: 6px;
   }
   .shopping-calendar-heading .shopping-eyebrow {
     font-size: calc(8px * var(--font-scale));
   }
-  .shopping-calendar-heading h2 {
+  .shopping-calendar-month {
     font-size: calc(18px * var(--font-scale));
   }
   .shopping-calendar-controls {

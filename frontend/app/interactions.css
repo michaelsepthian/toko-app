@@ -481,7 +481,7 @@ html[data-large-text] .sale-quantity input {
   width: max(2.5rem, 2.5ch);
 }
 html[data-large-text] .pos-more-menu {
-  max-height: min(65dvh, 32rem);
+  max-height: min(65dvh, 32rem, var(--dropdown-space, 100dvh));
   overflow: auto;
 }
 html[data-large-text] .pos-operating-date {

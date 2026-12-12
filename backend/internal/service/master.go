@@ -45,14 +45,15 @@ type SourceInput struct {
 	Aktif              bool
 }
 type PaymentInput struct {
-	Jenis           string
-	Nama            string
-	TarifPersen     decimal.Decimal
-	TarifTetap      decimal.Decimal
-	PenanggungBiaya string
-	UntukPenjualan  bool
-	UntukPembelian  bool
-	Aktif           bool
+	Jenis            string
+	Nama             string
+	TarifPersen      decimal.Decimal
+	BatasTarifPersen decimal.Decimal
+	TarifTetap       decimal.Decimal
+	PenanggungBiaya  string
+	UntukPenjualan   bool
+	UntukPembelian   bool
+	Aktif            bool
 }
 
 // Interface berada di sisi pemakai dan hanya memuat operasi yang diperlukan.
@@ -146,7 +147,7 @@ func (s *MasterDataService) Payments() MasterService[PaymentInput, model.MetodeP
 		repository: repository.Master[model.MetodePembayaran]{
 			Store: s.store, Path: "metode-pembayaran",
 			Columns: []string{
-				"nama", "jenis", "tarif_persen", "tarif_tetap", "penanggung_biaya",
+				"nama", "jenis", "tarif_persen", "batas_tarif_persen", "tarif_tetap", "penanggung_biaya",
 				"untuk_penjualan", "untuk_pembelian", "aktif",
 			},
 		},
@@ -213,8 +214,11 @@ func buildPayment(in PaymentInput, userID int64) (model.MetodePembayaran, error)
 		return model.MetodePembayaran{}, apperror.Invalid("Jenis metode pembayaran tidak valid")
 	}
 	row := model.MetodePembayaran{Audit: model.NewAudit(userID), Nama: strings.TrimSpace(in.Nama), Jenis: model.PaymentKind(in.Jenis),
-		TarifPersen: in.TarifPersen, TarifTetap: in.TarifTetap, PenanggungBiaya: model.FeeBearer(in.PenanggungBiaya),
+		TarifPersen: in.TarifPersen, BatasTarifPersen: in.BatasTarifPersen, TarifTetap: in.TarifTetap, PenanggungBiaya: model.FeeBearer(in.PenanggungBiaya),
 		UntukPenjualan: in.UntukPenjualan, UntukPembelian: in.UntukPembelian, Aktif: in.Aktif}
+	if !Money(row.BatasTarifPersen) {
+		return row, apperror.Invalid("Batas tarif persen tidak valid")
+	}
 	if row.Nama == "" || row.TarifPersen.IsNegative() || row.TarifPersen.GreaterThan(decimal.NewFromInt(100)) || !row.TarifPersen.Equal(row.TarifPersen.Round(4)) || !Money(row.TarifTetap) || !row.PenanggungBiaya.Valid() {
 		return row, apperror.Invalid("Pengaturan metode pembayaran tidak valid")
 	}

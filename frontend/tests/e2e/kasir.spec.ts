@@ -528,6 +528,7 @@ test('penjualan menyembunyikan stok dan tetap dapat dibayar; F9 kosongkan keranj
 })
 
 test('dropdown produk mencari pilihan dengan keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 })
   await mockAPI(page)
   await page
     .getByRole('navigation', { name: 'Menu utama' })
@@ -535,6 +536,9 @@ test('dropdown produk mencari pilihan dengan keyboard', async ({ page }) => {
     .click()
   await page.getByRole('button', { name: 'Tambah Produk', exact: true }).click()
   await page.getByRole('button', { name: 'Kategori', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  const popup = dialog.locator('.search-select-popup:popover-open')
+  await expect(popup).toBeInViewport({ ratio: 1 })
   const search = page.getByRole('combobox', { name: 'Cari kategori' })
   await expect(search).toBeFocused()
   await search.fill('semb')
@@ -546,6 +550,8 @@ test('dropdown produk mencari pilihan dengan keyboard', async ({ page }) => {
   await expect(page.getByText('Tidak ada pilihan yang cocok.')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Satuan', exact: true })).toBeFocused()
+  await expect(dialog).toBeVisible()
+  await expect(popup).toHaveCount(0)
 })
 
 test('F10 memakai jalur buka laci dan menampilkan hasilnya', async ({ page }) => {
@@ -857,7 +863,9 @@ test('tanggal pendapatan tersimpan per tab dan dikirim tanpa mengubah tanggal ri
     '2026-10-01',
   )
   await page.getByRole('button', { name: /Selesai.*Enter/ }).click()
-  await expect(date).toHaveValue(jakartaDay())
+  await expect(date).toHaveValue('2026-10-01')
+  await page.reload()
+  await expect(date).toHaveValue('2026-10-01')
   await page.getByRole('tab', { name: /Transaksi 2/ }).click()
   await expect(date).toHaveValue('2026-10-02')
 })
@@ -1336,31 +1344,58 @@ test('acuan tetap terlihat, berlaku lintas halaman dan hanya merekomendasikan ha
     .getByRole('row')
     .filter({ has: page.getByRole('rowheader', { name: 'Produk Uji 55', exact: true }) })
   await expect(first).toContainText('Rp 10.000')
-  const target = page.getByLabel('Acuan markup (%)', { exact: true })
+  const target = page.getByLabel('Acuan markup semua produk (%)', { exact: true })
   await expect(target).toHaveValue('6')
   await target.fill('30')
-  await page.getByRole('button', { name: 'Terapkan Acuan' }).click()
+  const applyCatalogMarkup = page.getByRole('button', { name: 'Terapkan ke Daftar Produk' })
+  await applyCatalogMarkup.click()
   await expect(first).toContainText('Perlu check')
   await expect(first).toContainText('Rekomendasi Rp 10.400')
-  await expect(first.getByRole('cell').nth(3)).toHaveText('Rp 10.000')
-  await expect(table.getByRole('columnheader', { name: 'Markup', exact: true })).toHaveCount(0)
+  const cost = first.getByRole('button', { name: 'Ubah harga beli produk uji 55' })
+  const sale = first.getByRole('button', { name: 'Ubah harga jual produk uji 55' })
+  const edit = first.getByRole('button', { name: 'Edit produk Produk Uji 55' })
+  await expect(sale).toHaveText('Rp 10.000')
+  await expect(first.getByText('Harga beli', { exact: true })).toBeVisible()
+  await expect(first.getByText('Harga jual', { exact: true })).toBeVisible()
+  await expect(table.getByRole('columnheader')).toHaveCount(0)
+  const nameBounds = (await first.getByRole('rowheader').boundingBox())!
+  const costBounds = (await cost.boundingBox())!
+  const saleBounds = (await sale.boundingBox())!
+  const editBounds = (await edit.boundingBox())!
+  expect(nameBounds.y + nameBounds.height).toBeLessThan(editBounds.y)
+  expect(costBounds.y).toBe(saleBounds.y)
+  expect(costBounds.x).toBeLessThan(saleBounds.x)
+  expect(saleBounds.x + saleBounds.width).toBeLessThan(editBounds.x)
+
+  const barcodeLabel = first.getByText('Barcode', { exact: true })
+  const stockLabel = first.getByText('Stok', { exact: true })
+  const barcodeBounds = (await barcodeLabel.boundingBox())!
+  const stockBounds = (await stockLabel.boundingBox())!
+  expect(barcodeBounds.x).toBe(costBounds.x)
+  expect(stockBounds.x).toBe(saleBounds.x)
+  expect(stockBounds.y).toBe(barcodeBounds.y)
+  expect(stockBounds.y).toBeGreaterThan(saleBounds.y + saleBounds.height)
+
+  const columns = page.getByRole('group', { name: 'Kolom' })
+  const barcodeOption = columns.getByRole('checkbox', { name: 'Barcode' })
+  const stockOption = columns.getByRole('checkbox', { name: 'Stok' })
+  await barcodeOption.uncheck()
+  await expect(barcodeLabel).toHaveCount(0)
+  expect((await stockLabel.boundingBox())!.x).toBe(costBounds.x)
+  await barcodeOption.check()
+  await stockOption.uncheck()
+  await expect(stockLabel).toHaveCount(0)
+  expect((await barcodeLabel.boundingBox())!.x).toBe(costBounds.x)
+  await stockOption.check()
+
   const scrollRegion = page.getByRole('region', { name: 'Tabel daftar produk' })
   expect(
     await scrollRegion.evaluate((element) => {
-      element.scrollLeft = element.scrollWidth
       element.scrollTop = 400
-      const name = element.querySelector('thead th')
-      return (
-        element.scrollLeft > 0 &&
-        element.scrollTop > 0 &&
-        !!name &&
-        Math.abs(name.getBoundingClientRect().top - element.getBoundingClientRect().top) <= 2 &&
-        Math.abs(name.getBoundingClientRect().left - element.getBoundingClientRect().left) <= 2
-      )
+      return element.scrollTop > 0 && element.scrollWidth === element.clientWidth
     }),
   ).toBe(true)
-  const toolbar = page.getByRole('button', { name: 'Terapkan Acuan' })
-  await expect(toolbar).toBeInViewport()
+  await expect(applyCatalogMarkup).toBeInViewport()
   const recommendation = first.getByRole('button', { name: 'Rekomendasi Rp 10.400' })
   await expect(recommendation.getByText('Rp 10.400', { exact: true })).toHaveCSS(
     'white-space',
@@ -1369,8 +1404,23 @@ test('acuan tetap terlihat, berlaku lintas halaman dan hanya merekomendasikan ha
   await recommendation.click()
   await expect(first).toHaveCount(0)
   await expect(review.getByText('Oke', { exact: true })).toBeVisible()
-  await expect(review.getByRole('cell').nth(3)).toHaveText('Rp 10.400')
+  const reviewSale = review.getByRole('button', { name: 'Ubah harga jual produk uji 55' })
+  await expect(reviewSale).toHaveText('Rp 10.400')
+  const reviewTarget = page.getByLabel('Acuan markup pemeriksaan (%)', { exact: true })
+  await expect(reviewTarget).toHaveValue('6')
+  await reviewTarget.fill('40')
+  await page.getByRole('button', { name: 'Terapkan ke Pemeriksaan' }).click()
+  await expect(review).toContainText('Rekomendasi Rp 11.200')
+  await expect(reviewSale).toHaveText('Rp 10.400')
+  await expect(target).toHaveValue('30')
 
+  const editor = page.getByRole('dialog', { name: 'Edit Produk' })
+  await review.getByRole('button', { name: 'Edit produk Produk Uji 55', exact: true }).click()
+  await expect(editor.getByLabel('Acuan markup (%)', { exact: true })).toHaveValue('40')
+  await editor.getByRole('button', { name: 'Tutup form produk', exact: true }).click()
+  await expect(editor).toHaveCount(0)
+
+  await page.setViewportSize({ width: 1024, height: 844 })
   const header = review.getByRole('columnheader', { name: 'Nama Produk' })
   const handle = header.getByRole('separator', { name: 'Lebar kolom Nama Produk' })
   await handle.scrollIntoViewIfNeeded()
@@ -1386,6 +1436,7 @@ test('acuan tetap terlihat, berlaku lintas halaman dan hanya merekomendasikan ha
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await cdp.detach()
   await expect.poll(async () => (await header.boundingBox())!.width).toBe(width + 28)
+  await page.setViewportSize({ width: 390, height: 844 })
 
   await page.locator('.product-list .product-page-end').scrollIntoViewIfNeeded()
   const last = table
@@ -1393,16 +1444,19 @@ test('acuan tetap terlihat, berlaku lintas halaman dan hanya merekomendasikan ha
     .filter({ has: page.getByRole('rowheader', { name: 'Beras Ramos', exact: true }) })
   await expect(last).toContainText('Rekomendasi Rp 10.400')
   await last.getByRole('button', { name: 'Edit produk Beras Ramos', exact: true }).click()
-  const editor = page.getByRole('dialog', { name: 'Edit Produk' })
+  await expect(editor.getByLabel('Acuan markup (%)', { exact: true })).toHaveValue('30')
   await editor.getByLabel('Acuan markup (%)', { exact: true }).fill('40')
   await expect(editor.getByText('Rp 11.200', { exact: true })).toHaveCSS('white-space', 'nowrap')
   await expect(editor.getByLabel('Harga jual', { exact: true })).toHaveValue('10.000')
   await editor.getByRole('button', { name: 'Rekomendasi' }).click()
   await expect(editor.getByLabel('Harga jual', { exact: true })).toHaveValue('11.200')
   expect(calls.filter((call) => call.path.startsWith('/produk'))).toHaveLength(0)
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('toko:product-markup:1')))
-    .toBe('30')
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem('toko:product-markup:1'),
+      localStorage.getItem('toko:product-review-markup:1'),
+    ]),
+  ).toEqual(['30', '40'])
 })
 
 test('edit harga langsung menampilkan catatan berurutan dan menyimpan draf setelah konfirmasi', async ({
@@ -1512,7 +1566,7 @@ test('periksa produk tanpa mengubah harga dan bagikan pengaturan kolom', async (
   await expect(catalog.getByRole('rowheader', { name: 'Produk Uji 2' })).toBeVisible()
   await expect(review.getByRole('rowheader', { name: 'Beras Ramos' })).toBeVisible()
   const columns = page.getByRole('group', { name: 'Kolom' })
-  const markup = page.getByLabel('Acuan markup (%)', { exact: true })
+  const markup = page.getByLabel('Acuan markup semua produk (%)', { exact: true })
   const columnsBounds = (await columns.boundingBox())!
   const markupBounds = (await markup.boundingBox())!
   expect(markupBounds.x).toBeGreaterThan(columnsBounds.x + columnsBounds.width)
@@ -1549,8 +1603,8 @@ test('periksa produk tanpa mengubah harga dan bagikan pengaturan kolom', async (
   await expect(columns.getByRole('checkbox', { name: 'Stok' })).not.toBeChecked()
   await expect(columns.getByRole('checkbox', { name: 'Barcode' })).not.toBeChecked()
   await expect.poll(async () => (await header.boundingBox())!.width).toBe(resizedWidth)
-  await page.getByLabel('Acuan markup (%)').fill('30')
-  await page.getByRole('button', { name: 'Terapkan Acuan' }).click()
+  await page.getByLabel('Acuan markup pemeriksaan (%)', { exact: true }).fill('30')
+  await page.getByRole('button', { name: 'Terapkan ke Pemeriksaan' }).click()
   await expect(review.getByText('Perlu check')).toBeVisible()
   await checkbox.press('Space')
   await expect(checkbox).toBeChecked()
